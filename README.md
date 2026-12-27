@@ -10,7 +10,7 @@ A phone game for 2 to 5 players, made after a real-life reel: six taped boxes in
 - Lag: the host sends every call ahead of time with a start time. All phones share the host's clock and play the voice themselves at that moment. How fast somebody was is measured on their own phone, so a slow connection does not cost cards.
 - `src/net.js` direct link between phones (PeerJS introduces them), or an encrypted relay (public MQTT broker) when that fails. The relay needs https or localhost.
 - `src/stage.js` courtyard and camera (always behind your own player, so a left swipe goes left), `src/people.js` the five characters, `src/sound.js` voice and effects.
-- Characters: আপা, খাম্বা, সংবিধান, নানা, ভবিষ্যৎ প্রধানমন্ত্রী, made from five pictures in `pictures/characters/` (not in git). `/usr/bin/python3 tools/heads.py` puts faces and clothes of the pictures on the 3D shapes and writes `public/c/` and `src/heads.json`.
+- Characters: আপা, খাম্বা, সংবিধান, নানা, Next PM, made from five pictures in `pictures/characters/` (not in git). `/usr/bin/python3 tools/heads.py` puts faces and clothes of the pictures on the 3D shapes and writes `public/c/` and `src/heads.json`.
 - Anybody may pick any character, also one that is taken. As in online carrom, your own phone always shows you as the one you picked and gives a double another character (`cast()` in `src/main.js`).
 - Calls are random in every game: another opening move than last time, and a mood (mixed, sideways, in and out, chains) that changes every few calls.
 - `public/v/` the voice: ElevenLabs, voice "Jahed", two takes (a, b) of each line.

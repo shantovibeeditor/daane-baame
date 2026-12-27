@@ -9,7 +9,7 @@ export const LOOKS = [
   { id: 'khamba', wide: 1.16, deep: 1.14, lr: .118, la: .114, ar: .092, sx: .292, hs: 1.02, n: 'খাম্বা', cut: 'suit', cuff: '#f5f5f7', watch: '#c3c8cf', ear: .272, rim: '#85858c' },
   { id: 'songbidhan', wide: 1.16, deep: 1.14, lr: .118, la: .114, ar: .092, sx: .292, hs: 1.02, n: 'সংবিধান', cut: 'suit', cuff: '#f5f5f7', watch: '#c3c8cf', ear: .268, rim: '#85858c' },
   { id: 'nana', wide: .93, deep: .98, lr: .1, la: .102, ar: .083, sx: .238, hs: .82, n: 'নানা', cut: 'panjabi', cuff: '#e6e2e6', watch: '#c3c8cf', ear: .268, rim: '#85858c' },
-  { id: 'pm', wide: .9, deep: .88, up: 1.2, leg: 1.2, lr: .092, la: .1, ar: .074, sx: .236, al: .245, hs: .66, n: 'ভবিষ্যৎ প্রধানমন্ত্রী', cut: 'suit', cuff: '#e4e8f8', ear: .222 },
+  { id: 'pm', wide: .9, deep: .88, up: 1.2, leg: 1.2, lr: .092, la: .1, ar: .074, sx: .236, al: .245, hs: .66, n: 'Next PM', cut: 'suit', cuff: '#e4e8f8', ear: .222 },
 ];
 export const FACE = LOOKS.map((_, i) => `./c/f${i + 1}.webp`);
 const D = Math.PI / 180, TW = 1024, TH = 512, FULL = TH + 160, BODY = TH / (TH + 192); // the pictures hold extra strips: closed eyes and sad mouth under the face, trousers under the clothes

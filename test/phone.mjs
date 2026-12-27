@@ -4,7 +4,7 @@ import puppeteer from 'puppeteer-core';
 const [out, name, w, h, dpr, slow] = process.argv.slice(2), wait = ms => new Promise(r => setTimeout(r, ms)), phone = +dpr > 1;
 const b = await puppeteer.launch({ executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', headless: true, args: ['--mute-audio', '--use-angle=metal', '--enable-gpu'] }), p = await b.newPage(); p.on('pageerror', e => console.log(name, 'ERROR', e.message));
 if (slow) await p.evaluateOnNewDocument(() => { window.requestAnimationFrame = f => setTimeout(() => f(performance.now()), 33); });
-await p.evaluateOnNewDocument(() => { try { localStorage.setItem('db.look', '1'); localStorage.setItem('db.name', 'Mina'); } catch { /* empty first page */ } });
+await p.evaluateOnNewDocument(() => { try { localStorage.setItem('db.look', '1'); } catch { /* empty first page */ } });
 await p.setViewport({ width: +w, height: +h, deviceScaleFactor: +dpr, isMobile: phone, hasTouch: phone }); await p.goto((process.env.URL || 'http://localhost:5200/') + '?debug'); await wait(slow ? 12000 : 2500); await p.screenshot({ path: `${out}/${name}-home.png` });
 await p.click('#solo'); await p.evaluate(() => { let n = 0; setInterval(() => { const g = db.game, c = g?.call; if (c && c.n !== n && g.now() > c.at + 500) { n = c.n; c.want.forEach((m, i) => setTimeout(() => g.swipe(m), i * 250)); } }, 15); });
 const call = async (n, ms) => { await p.waitForFunction((n, ms) => db.game?.call?.n >= n && db.game.now() > db.game.call.at + ms, { polling: 15, timeout: 40000 }, n, ms); };
