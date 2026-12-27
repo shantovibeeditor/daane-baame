@@ -1,0 +1,7 @@
+// Run in Safari's engine: wk http://localhost:5200/?debug 390 844 <out folder> test/safari-look.js  (wk is built from ../gulti-bahini/test/safari.swift)
+const wait = ms => new Promise(r => setTimeout(r, ms)), errs = []; addEventListener('error', e => errs.push(e.message)); addEventListener('unhandledrejection', e => errs.push('promise ' + e.reason));
+await wait(1800); await snap('safari-home'); document.querySelector('#solo').click(); await wait(700);
+const pad = document.querySelector('#stage'), D = { L: [-1, 0], R: [1, 0], O: [0, 1], I: [0, -1] }, ev = (t, x, y) => pad.dispatchEvent(new PointerEvent(t, { pointerId: 7, clientX: x, clientY: y, bubbles: true, isPrimary: true, pointerType: 'touch' }));
+let n = 0, good = 0, frames = 0, t0 = performance.now(); const tick = () => { frames++; requestAnimationFrame(tick); }; tick();
+while (performance.now() - t0 < 26000 && db.screen === 'play') { const c = db.game.call; if (c && c.n !== n && db.game.now() > c.at + 420) { n = c.n; for (const m of c.want) { ev('pointerdown', 190, 600); ev('pointermove', 190 + D[m][0] * 40, 600 + D[m][1] * 40); ev('pointerup', 190, 600); await wait(40); } await wait(120); if (n === 2 || n === 5) await snap('safari-call' + n); if (db.game.me()?.[2] === 0) good++; } await wait(15); }
+log(`calls ${n}, no card after ${good}, fps ${Math.round(frames / ((performance.now() - t0) / 1000))}, screen ${db.screen}, errors ${JSON.stringify(errs)}`);

@@ -1,0 +1,4 @@
+node_modules/
+dist/
+pictures/
+.DS_Store
