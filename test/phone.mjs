@@ -1,0 +1,12 @@
+// The game as a phone in the browser shows it: real visible height, sharp screen, optionally held at 30 pictures a second (battery saver).
+// Usage: node test/phone.mjs <out folder> <name> <width> <height> <dpr> [slow] ; URL=... for the live game
+import puppeteer from 'puppeteer-core';
+const [out, name, w, h, dpr, slow] = process.argv.slice(2), wait = ms => new Promise(r => setTimeout(r, ms)), phone = +dpr > 1;
+const b = await puppeteer.launch({ executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', headless: true, args: ['--mute-audio', '--use-angle=metal', '--enable-gpu'] }), p = await b.newPage(); p.on('pageerror', e => console.log(name, 'ERROR', e.message));
+if (slow) await p.evaluateOnNewDocument(() => { window.requestAnimationFrame = f => setTimeout(() => f(performance.now()), 33); });
+await p.evaluateOnNewDocument(() => { try { localStorage.setItem('db.look', '1'); localStorage.setItem('db.name', 'Mina'); } catch { /* empty first page */ } });
+await p.setViewport({ width: +w, height: +h, deviceScaleFactor: +dpr, isMobile: phone, hasTouch: phone }); await p.goto((process.env.URL || 'http://localhost:5200/') + '?debug'); await wait(slow ? 12000 : 2500); await p.screenshot({ path: `${out}/${name}-home.png` });
+await p.click('#solo'); await p.evaluate(() => { let n = 0; setInterval(() => { const g = db.game, c = g?.call; if (c && c.n !== n && g.now() > c.at + 500) { n = c.n; c.want.forEach((m, i) => setTimeout(() => g.swipe(m), i * 250)); } }, 15); });
+const call = async (n, ms) => { await p.waitForFunction((n, ms) => db.game?.call?.n >= n && db.game.now() > db.game.call.at + ms, { polling: 15, timeout: 40000 }, n, ms); };
+await call(1, 640); await p.screenshot({ path: `${out}/${name}-hop.png` }); await call(3, 1100); await p.screenshot({ path: `${out}/${name}-out.png` }); await call(5, 100); await p.screenshot({ path: `${out}/${name}-stand.png` });
+console.log(name, await p.evaluate(() => { const a = db.stage.actors.get(db.game.meId), o = [...db.stage.actors.values()].map(x => { const v = x.g.position.clone(), t = v.clone(); t.y += 1.55 * x.g.scale.y; v.project(db.stage.cam); t.project(db.stage.cam); return Math.round((t.y - v.y) / 2 * innerHeight); }); return `sharpness ${db.stage.r.getPixelRatio().toFixed(2)} of ${devicePixelRatio}, shadows ${db.stage.r.shadowMap.enabled}, people heights ${o} px of ${innerHeight}`; })); await Promise.race([b.close(), wait(3000)]); process.exit(0);

@@ -10,12 +10,17 @@ A phone game for 2 to 5 players, made after a real-life reel: six taped boxes in
 - Lag: the host sends every call ahead of time with a start time. All phones share the host's clock and play the voice themselves at that moment. How fast somebody was is measured on their own phone, so a slow connection does not cost cards.
 - `src/net.js` direct link between phones (PeerJS introduces them), or an encrypted relay (public MQTT broker) when that fails. The relay needs https or localhost.
 - `src/stage.js` courtyard and camera (always behind your own player, so a left swipe goes left), `src/people.js` the five characters, `src/sound.js` voice and effects.
+- Characters: আপা, খাম্বা, সংবিধান, নানা, ভবিষ্যৎ প্রধানমন্ত্রী, made from five pictures in `pictures/characters/` (not in git). `/usr/bin/python3 tools/heads.py` puts faces and clothes of the pictures on the 3D shapes and writes `public/c/` and `src/heads.json`.
+- Anybody may pick any character, also one that is taken. As in online carrom, your own phone always shows you as the one you picked and gives a double another character (`cast()` in `src/main.js`).
+- Calls are random in every game: another opening move than last time, and a mood (mixed, sideways, in and out, chains) that changes every few calls.
 - `public/v/` the voice: ElevenLabs, voice "Jahed", two takes (a, b) of each line.
 - Raise `VER` in `src/config.js` when rules or messages change.
 
 ## Tests (the dev server must run, except for the first)
-- `node test/rules.test.mjs` rules and 400 bot matches
+- `node test/rules.test.mjs` rules, bot matches, and that no two games sound the same
 - `node test/room.mjs p2p <folder>`, and the same with `relay` and `blocked`: three phones in a real room, can run side by side. `URL=https://shantovibeeditor.github.io/daane-baame/` tests the live game
 - `node test/voice.mjs` every command is heard at the right moment
+- `node test/screens.mjs <folder> <name> 390 664 2` every screen at a real phone size, `node test/phone.mjs <folder> <name> 390 664 3 slow` the same with battery saver. Everybody plays on phones, so judge the look here, not on a computer
+- `node test/match.mjs <folder> <0|50|180>` every 3D character next to its picture, from the front, the side and the back
 - `node test/look.mjs <folder>`, `node test/people.mjs <folder>` pictures
 - Safari: build `../gulti-bahini/test/safari.swift`, then run it with `test/safari-look.js`

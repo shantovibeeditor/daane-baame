@@ -3,8 +3,12 @@
 import { Match, botPlan, judge, MOST } from './rules.js';
 import { VER } from './config.js';
 
-const BOTS = ['রনি', 'টুনি', 'মফিজ চাচা', 'জরিনা খালা', 'মিঠু']; // one for each character in people.js
-const clean = s => String(s || '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 14) || 'খেলোয়াড়';
+// Everybody may pick any character, also one that somebody else has. Every phone then shows its own player as picked and gives a double another
+// character (see cast() in main.js), as online carrom shows everybody their own pieces in the same colour. No name typed = the name of the character shown.
+const clean = s => String(s || '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 14), face = n => Math.min(MOST - 1, Math.max(0, n | 0));
+
+/** The move that opened the last match on this phone, so that the next one opens differently. */
+const opened = m => { try { if (m) localStorage.setItem('db.first', m); return localStorage.getItem('db.first') || ''; } catch { return ''; } };
 
 class Base {
   constructor(ui) { this.ui = ui; this.people = []; this.phase = 'lobby'; this.st = null; this.call = null; this.mine = []; this.closed = false; }
@@ -20,7 +24,7 @@ class Base {
 }
 
 export class Host extends Base {
-  constructor(me, ui, { demo } = {}) { super(ui); this.meId = demo ? null : 'h'; this.links = new Map(); this.seq = 0; this.timers = new Set(); if (!demo) this.people.push({ id: 'h', name: clean(me.name), look: me.look }); this.beat = setInterval(() => this.quiet(), 2000); }
+  constructor(me, ui) { super(ui); this.meId = 'h'; this.links = new Map(); this.seq = 0; this.timers = new Set(); this.people.push({ id: 'h', name: clean(me.name), look: face(me.look) }); this.beat = setInterval(() => this.quiet(), 2000); }
   now() { return performance.now(); }
   later(fn, ms) { const t = setTimeout(() => { this.timers.delete(t); if (!this.closed) fn(); }, ms); this.timers.add(t); return t; }
   stop(t) { clearTimeout(t); this.timers.delete(t); }
@@ -28,7 +32,8 @@ export class Host extends Base {
   freeLook(want) { const used = this.people.map(p => p.look); if (!used.includes(want)) return want; for (let i = 0; i < MOST; i++) if (!used.includes(i)) return i; return want; }
   sync() { this.ui('lobby'); this.all({ t: 'lobby', people: this.people, phase: this.phase }); }
 
-  addBot() { if (this.phase === 'play' || this.people.length >= MOST) return; const look = this.freeLook(this.seq % MOST); this.people.push({ id: 'b' + ++this.seq, name: BOTS[look], look, bot: 1 }); this.sync(); }
+  setLook(n) { this.people[0].look = face(n); this.sync(); }
+  addBot() { if (this.phase === 'play' || this.people.length >= MOST) return; const look = this.freeLook(this.seq % MOST); this.people.push({ id: 'b' + ++this.seq, name: '', look, bot: 1 }); this.sync(); }
   dropBot() { if (this.phase === 'play') return; const i = this.people.findLastIndex(p => p.bot); if (i >= 0) { this.people.splice(i, 1); this.sync(); } }
 
   attach(link) {
@@ -37,8 +42,8 @@ export class Host extends Base {
       if (d.t === 'join' && !id) {
         if (d.v !== VER) { link.send({ t: 'no', why: 'old' }); return; }
         if (this.people.length >= MOST) { const i = this.phase === 'play' ? -1 : this.people.findLastIndex(p => p.bot); if (i < 0) { link.send({ t: 'no', why: 'full' }); return; } this.people.splice(i, 1); }
-        id = 'p' + ++this.seq; this.people.push({ id, name: clean(d.name), look: this.freeLook(d.look | 0) }); this.links.set(id, link); link.send({ t: 'you', id }); this.sync(); if (this.phase === 'play') link.send({ t: 'start', st: this.match.state(), at: this.now(), mid: 1 });
-      } else if (d.t === 'c') { if (typeof d.r === 'number') link.rtt = d.r; link.send({ t: 'c', a: d.a, h: this.now() }); }
+        id = 'p' + ++this.seq; this.people.push({ id, name: clean(d.name), look: face(d.look) }); this.links.set(id, link); link.send({ t: 'you', id }); this.sync(); if (this.phase === 'play') link.send({ t: 'start', st: this.match.state(), at: this.now(), mid: 1 });
+      } else if (d.t === 'look' && id) { const p = this.people.find(x => x.id === id); if (p) { p.look = face(d.look); this.sync(); } } else if (d.t === 'c') { if (typeof d.r === 'number') link.rtt = d.r; link.send({ t: 'c', a: d.a, h: this.now() }); }
       else if (d.t === 'mv' && id && 'LROI'.includes(d.m) && d.m.length === 1 && d.dt >= 0) this.moved(id, d.n, d.m, +d.dt);
     };
     link.onClose = () => { if (!id || !this.links.has(id)) return; this.links.delete(id); this.people = this.people.filter(p => p.id !== id); this.gone(id); if (!this.closed) this.sync(); };
@@ -51,12 +56,12 @@ export class Host extends Base {
   }
 
   start() {
-    if (this.phase === 'play' || this.people.length < 2) return; this.phase = 'play'; this.match = new Match(this.people.map(p => p.id)); this.st = this.match.state(); this.call = null;
-    const at = this.now() + 900, d = { t: 'start', st: this.st, at }; this.all(d); this.ui('start', d); this.nextT = this.later(() => this.next(), 3600);
+    if (this.phase === 'play' || this.people.length < 2) return; this.phase = 'play'; this.match = new Match(this.people.map(p => p.id), Math.random, opened()); this.st = this.match.state(); this.call = null;
+    const at = this.now() + 900, d = { t: 'start', st: this.st, at, k: Math.random() < .5 ? 'a' : 'b' }; this.all(d); this.ui('start', d); this.nextT = this.later(() => this.next(), 3600);
   }
   slow() { let g = 0; for (const l of this.links.values()) g = Math.max(g, l.kind === 'relay' ? 900 : Math.min(900, (l.rtt || 120) / 2 + 160)); return g; }
   next() {
-    const far = this.slow(), level = this.match.level, c = this.match.next(), at = this.now() + Math.max(this.match.gap(), far + 150), d = { t: 'call', n: c.n, say: c.say, want: c.want, at, win: c.win, k: Math.random() < .5 ? 'a' : 'b', hint: c.n <= 4 ? 1 : 0 };
+    const far = this.slow(), level = this.match.level, c = this.match.next(), at = this.now() + Math.max(this.match.gap(), far + 150), d = { t: 'call', n: c.n, say: c.say, want: c.want, at, win: c.win, k: Math.random() < .5 ? 'a' : 'b', hint: c.hint ? 1 : 0 }; if (c.n === 1) opened(c.say[0]);
     this.all(d); this.take(d);
     for (const p of this.people) if (p.bot && c.moves.has(p.id)) for (const x of botPlan(c, level)) this.later(() => this.moved(p.id, c.n, x.m, x.at), at + x.at - this.now());
     this.shut = this.later(() => this.close1(), at + c.win + far + 60 - this.now());
@@ -67,7 +72,7 @@ export class Host extends Base {
   close1() {
     const was = this.match.level, before = this.match.alive().length, r = this.match.close(), left = this.match.alive().length, red = r.bad.some(b => b.card === 'red'), vo = []; let wait = 0;
     if (r.all) { vo.push('all'); wait = 2600; } else if (red) { vo.push('out'); wait = 2600; if (left === 2 && before > 2) { vo.push('final'); wait = 3900; } } else if (r.bad.length) { vo.push('card'); wait = 1700; } else if (this.match.level > was && [2, 5, 8].includes(this.match.level)) { vo.push('fast'); wait = 1000; }
-    if (this.match.done) vo.push('win'); this.call = null; this.st = this.match.state(); const d = { t: 'res', n: r.n, bad: r.bad, all: r.all, trap: r.trap, want: r.want, st: this.st, vo }; this.all(d); this.ui('res', d);
+    if (this.match.done) vo.push('win'); this.call = null; this.st = this.match.state(); const d = { t: 'res', n: r.n, bad: r.bad, all: r.all, trap: r.trap, want: r.want, st: this.st, vo, k: Math.random() < .5 ? 'a' : 'b' }; this.all(d); this.ui('res', d);
     this.nextT = this.later(() => this.match.done ? this.end() : this.next(), this.match.done ? 4200 : wait);
   }
   end() { if (this.phase !== 'play') return; this.phase = 'end'; const d = { t: 'end', places: this.match.places, people: this.people }; this.all(d); this.ui('end', d); }
@@ -98,6 +103,7 @@ export class Client extends Base {
       case 'bye': this.lost('bye'); break;
     }
   }
+  setLook(look) { this.link.send({ t: 'look', look }); }
   sendMove(n, m, dt) { this.link.send({ t: 'mv', n, m, dt }); }
   lost(why) { if (this.closed) return; this.close(); this.ui('closed', why); }
   close() { this.closed = true; clearTimeout(this.tick); clearInterval(this.watch); this.link.close(); }

@@ -21,19 +21,27 @@ export function hop(at, m, blocked) {
 /** How long players get and how long the voice waits, by speed level (0 = first calls). */
 export const pace = level => { const k = Math.min(1, level / 9); return { win: Math.round(2100 - 1050 * k), more: Math.round(820 - 200 * k), gap: [Math.round(1100 - 650 * k), Math.round(2300 - 1300 * k)] }; };
 
+/** Moods: for a few calls in a row the voice leans one way, then changes its mind. `in` and `out` are what it picks from, `many` how many moves in one breath. */
+export const MOODS = {
+  mix: { in: 'LLRROO', out: 'IIILR', many: [1, 1, 1, 2] },
+  side: { in: 'LLLRRRO', out: 'IILR', many: [1, 1, 2] },
+  jump: { in: 'LROOO', out: 'IIIILR', many: [1, 1, 1, 2] },
+  chain: { in: 'LLRRO', out: 'IIILR', many: [2, 2, 1, 3] },
+};
 /**
  * Picks the next call. `say` is what the voice says, `want` is what players must do.
  * They differ only for a trap: "out" when everybody is out already means stand still.
+ * o: mood, plain (only one move at a time, no traps), avoid (a move not to open the match with).
  */
-export function pickCall(out, level, past, rnd = Math.random) {
-  const pick = a => a[Math.floor(rnd() * a.length)], last = past[past.length - 1] || '';
-  if (level >= 2 && !last.startsWith('!') && rnd() < .13) { const s = out ? 'O' : 'I'; return { say: [s], want: [], trap: true }; }
-  const many = level >= 5 ? pick([1, 1, 2, 2, 3]) : level >= 2 ? pick([1, 1, 1, 2]) : 1, say = []; let o = out;
+export function pickCall(out, level, past, rnd = Math.random, { mood = 'mix', plain = false, avoid = '' } = {}) {
+  const pick = a => a[Math.floor(rnd() * a.length)], last = past[past.length - 1] || '', M = MOODS[mood], heard = past.join('');
+  // a trap only uses a word the players have heard before
+  if (!plain && !last.startsWith('!') && heard.includes(out ? 'O' : 'I') && rnd() < .13) { const s = out ? 'O' : 'I'; return { say: [s], want: [], trap: true }; }
+  const many = plain ? 1 : Math.min(level >= 5 ? 3 : 2, pick(level >= 5 ? [...M.many, 2, 3] : M.many)), say = []; let o = out;
   for (let i = 0; i < many; i++) {
-    // staying outside gets boring, so "in" is likely there; the same side again and again is not a surprise either
-    let bag = o ? ['I', 'I', 'I', 'L', 'R'] : ['L', 'L', 'R', 'R', 'O'];
-    const run = (past.join('') + say.join('')).slice(-3); if (run === 'LLL' || run === 'RRR') bag = bag.filter(x => x !== run[0]);
-    if (level === 0 && past.length < 4) { const first = ['L', 'R', 'O', 'I'][past.length]; if ((first === 'I') === o || first === 'L' || first === 'R') bag = [first]; }
+    let bag = [...(past.length ? (o ? M.out : M.in) : 'LRO')]; if (!past.length) bag = bag.filter(x => x !== avoid);
+    // the same side again and again is not a surprise
+    const run = (heard + say.join('')).slice(-3); if (run === 'LLL' || run === 'RRR') bag = bag.filter(x => x !== run[0]);
     const m = pick(bag); say.push(m); if (m === 'O') o = true; if (m === 'I') o = false;
   }
   return { say, want: say.slice(), trap: false };
@@ -48,8 +56,8 @@ export function judge(want, moves, over) {
 
 /** One match. The room's host runs it; everything the other phones need comes out of the return values. */
 export class Match {
-  constructor(ids, rnd = Math.random) {
-    this.rnd = rnd; this.p = new Map(); this.n = 0; this.level = 0; this.past = []; this.out = false; this.blocked = []; this.call = null; this.done = false; this.places = [];
+  constructor(ids, rnd = Math.random, avoid = '') {
+    this.rnd = rnd; this.avoid = avoid; this.easy = 3 + Math.floor(rnd() * 3); this.mood = ''; this.turn = 0; this.p = new Map(); this.n = 0; this.level = 0; this.past = []; this.out = false; this.blocked = []; this.call = null; this.done = false; this.places = [];
     ids.forEach(id => this.p.set(id, { id, cards: 0, alive: true })); this.seat();
   }
   alive() { return [...this.p.values()].filter(p => p.alive); }
@@ -61,8 +69,10 @@ export class Match {
     const spread = { 0: [], 1: [3], 2: [2, 4], 3: [1, 3, 5], 4: [1, 2, 4, 5] }[n], turn = Math.floor(this.rnd() * BOXES);
     this.blocked = spread.map(b => (b + turn) % BOXES).sort(); const free = [...Array(BOXES).keys()].filter(b => !this.blocked.includes(b)); order.forEach((p, i) => { p.box = free[i]; }); this.seated = a.length;
   }
-  next() { const c = pickCall(this.out, this.level, this.past, this.rnd), t = pace(this.level); this.n++; this.call = { n: this.n, ...c, win: c.trap ? Math.round(t.win * .75) : t.win + (c.say.length - 1) * t.more, moves: new Map() }; for (const p of this.alive()) this.call.moves.set(p.id, []); this.past.push(c.trap ? '!' : c.say.join('')); return this.call; }
-  gap() { const [a, b] = pace(this.level).gap; return a + this.rnd() * (b - a); }
+  /** Every match goes its own way: how it opens, how long it stays easy, and which mood comes when. */
+  feel() { if (this.turn-- <= 0) { const m = Object.keys(MOODS).filter(x => x !== this.mood); this.mood = m[Math.floor(this.rnd() * m.length)]; this.turn = 2 + Math.floor(this.rnd() * 3); } return { mood: this.mood, plain: this.n < this.easy, avoid: this.avoid }; }
+  next() { const heard = this.past.join(''), c = pickCall(this.out, this.level, this.past, this.rnd, this.feel()), t = pace(this.level); c.hint = !c.trap && (this.n < 3 || c.say.some(m => !heard.includes(m))); this.n++; this.call = { n: this.n, ...c, win: c.trap ? Math.round(t.win * .75) : t.win + (c.say.length - 1) * t.more, moves: new Map() }; for (const p of this.alive()) this.call.moves.set(p.id, []); this.past.push(c.trap ? '!' : c.say.join('')); return this.call; }
+  gap() { const [a, b] = pace(this.level).gap, g = a + this.rnd() * (b - a); return this.n > this.easy && this.rnd() < .2 ? Math.max(380, g * .45) : g; } // now and then the next one comes at once
   /** A jump by one player. `dt` is the time since that player heard the voice. Returns true when it counts. */
   move(id, n, m, dt) { const c = this.call, l = c?.moves.get(id); if (!l || c.n !== n || dt > c.win || judge(c.want, l, false)) return false; l.push(m); return true; }
   settled() { const c = this.call; return !!c && !!c.want.length && [...c.moves.values()].every(l => judge(c.want, l, false)); }
