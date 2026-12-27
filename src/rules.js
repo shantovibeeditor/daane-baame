@@ -71,7 +71,7 @@ export class Match {
   }
   /** Every match goes its own way: how it opens, how long it stays easy, and which mood comes when. */
   feel() { if (this.turn-- <= 0) { const m = Object.keys(MOODS).filter(x => x !== this.mood); this.mood = m[Math.floor(this.rnd() * m.length)]; this.turn = 2 + Math.floor(this.rnd() * 3); } return { mood: this.mood, plain: this.n < this.easy, avoid: this.avoid }; }
-  next() { const heard = this.past.join(''), c = pickCall(this.out, this.level, this.past, this.rnd, this.feel()), t = pace(this.level); c.hint = !c.trap && (this.n < 3 || c.say.some(m => !heard.includes(m))); this.n++; this.call = { n: this.n, ...c, win: c.trap ? Math.round(t.win * .75) : t.win + (c.say.length - 1) * t.more, moves: new Map() }; for (const p of this.alive()) this.call.moves.set(p.id, []); this.past.push(c.trap ? '!' : c.say.join('')); return this.call; }
+  next() { const c = pickCall(this.out, this.level, this.past, this.rnd, this.feel()), t = pace(this.level); this.n++; this.call = { n: this.n, ...c, win: c.trap ? Math.round(t.win * .75) : t.win + (c.say.length - 1) * t.more, moves: new Map() }; for (const p of this.alive()) this.call.moves.set(p.id, []); this.past.push(c.trap ? '!' : c.say.join('')); return this.call; }
   gap() { const [a, b] = pace(this.level).gap, g = a + this.rnd() * (b - a); return this.n > this.easy && this.rnd() < .2 ? Math.max(380, g * .45) : g; } // now and then the next one comes at once
   /** A jump by one player. `dt` is the time since that player heard the voice. Returns true when it counts. */
   move(id, n, m, dt) { const c = this.call, l = c?.moves.get(id); if (!l || c.n !== n || dt > c.win || judge(c.want, l, false)) return false; l.push(m); return true; }

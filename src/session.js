@@ -61,7 +61,7 @@ export class Host extends Base {
   }
   slow() { let g = 0; for (const l of this.links.values()) g = Math.max(g, l.kind === 'relay' ? 900 : Math.min(900, (l.rtt || 120) / 2 + 160)); return g; }
   next() {
-    const far = this.slow(), level = this.match.level, c = this.match.next(), at = this.now() + Math.max(this.match.gap(), far + 150), d = { t: 'call', n: c.n, say: c.say, want: c.want, at, win: c.win, k: Math.random() < .5 ? 'a' : 'b', hint: c.hint ? 1 : 0 }; if (c.n === 1) opened(c.say[0]);
+    const far = this.slow(), level = this.match.level, c = this.match.next(), at = this.now() + Math.max(this.match.gap(), far + 150), d = { t: 'call', n: c.n, say: c.say, want: c.want, at, win: c.win, k: Math.random() < .5 ? 'a' : 'b' }; if (c.n === 1) opened(c.say[0]);
     this.all(d); this.take(d);
     for (const p of this.people) if (p.bot && c.moves.has(p.id)) for (const x of botPlan(c, level)) this.later(() => this.moved(p.id, c.n, x.m, x.at), at + x.at - this.now());
     this.shut = this.later(() => this.close1(), at + c.win + far + 60 - this.now());

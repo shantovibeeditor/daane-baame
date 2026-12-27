@@ -1,7 +1,8 @@
 // The voice (recorded clips in public/v) and small made-up sounds.
 let ac, out, noise; const clips = new Map();
-export const sound = { on: localStorage.getItem('db.sound') !== '0' };
-export function setSound(on) { sound.on = on; localStorage.setItem('db.sound', on ? '1' : '0'); if (out) out.gain.value = on ? 1 : 0; }
+const saved = f => { try { return f(); } catch { return null; } }; // some browsers inside apps keep nothing
+export const sound = { on: saved(() => localStorage.getItem('db.sound')) !== '0' };
+export function setSound(on) { sound.on = on; saved(() => localStorage.setItem('db.sound', on ? '1' : '0')); if (out) out.gain.value = on ? 1 : 0; }
 const NAMES = ['L', 'R', 'O', 'I', 'go', 'card', 'out', 'fast', 'final', 'win', 'all'].flatMap(n => [n + 'a', n + 'b']);
 /** Phones only allow sound after a touch, so this runs on the first one. */
 export function unlock() {

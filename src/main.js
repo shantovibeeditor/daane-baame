@@ -11,8 +11,7 @@ import { PUBLIC_URL } from './config.js';
 
 const Q = new URLSearchParams(location.search), $ = s => document.querySelector(s), ui = $('#ui'), names = $('#names'), stage = new Stage($('#stage'));
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])), bn = n => Number(n).toLocaleString('bn-BD'), store = { get: k => { try { return localStorage.getItem('db.' + k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem('db.' + k, v); } catch { /* private window */ } } };
-const me = { name: store.get('name') || '', look: Math.min(4, +(store.get('look') ?? Math.floor(Math.random() * 5)) || 0) }; let words = store.get('words') === '1', game = null, screen = '', timers = [], wake = null, busy = 0;
-const WORD = { L: ['←', 'বামে'], R: ['→', 'ডানে'], O: ['↓', 'বাইরে'], I: ['↑', 'ভিতরে'] };
+const me = { name: store.get('name') || '', look: Math.min(4, +(store.get('look') ?? Math.floor(Math.random() * 5)) || 0) }; let game = null, screen = '', timers = [], wake = null, busy = 0;
 const ICON = { x: '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>', on: '<svg viewBox="0 0 24 24"><path d="M4 10v4h4l5 4V6l-5 4zM16.5 9a4 4 0 010 6M19 6.500a8 8 0 010 11"/></svg>', off: '<svg viewBox="0 0 24 24"><path d="M4 10v4h4l5 4V6l-5 4zM17 9.500l5 5M22 9.500l-5 5"/></svg>' };
 const after = (fn, ms) => { timers.push(setTimeout(fn, Math.max(0, ms))); }, calm = () => { timers.forEach(clearTimeout); timers = []; };
 /** Who looks like what on this phone: I am always the character I picked, and nobody else looks the same. Others keep theirs unless it is taken. It stays the same during a game. */
@@ -72,8 +71,8 @@ function paintQr(c, text) { const m = qr(text), n = m.length, q = 2; c.width = c
 
 /* ---------- playing ---------- */
 function hud() { show('play', `<div class="top"><button id="out" aria-label="বের হন">${ICON.x}</button><button id="snd" aria-label="শব্দ">${sound.on ? ICON.on : ICON.off}</button></div><div class="ear"></div><div class="shout" role="status"></div><div class="foot"></div>`); on('#out', sure); on('#snd', () => { setSound(!sound.on); $('#snd').innerHTML = sound.on ? ICON.on : ICON.off; }); }
-function sure() { if ($('#ask')) return; const d = document.createElement('div'); d.className = 'panel'; d.id = 'ask'; d.innerHTML = `<h2>খেলা ছেড়ে যাবেন?</h2><button class="line" id="wd">আদেশ লেখায় দেখাও: ${words ? 'চালু' : 'বন্ধ'}</button><div class="two"><button id="stay">খেলি</button><button id="quit">বের হন</button></div>`; ui.append(d); on('#stay', () => d.remove()); on('#quit', leave); on('#wd', () => { words = !words; store.set('words', words ? 1 : 0); $('#wd').textContent = 'আদেশ লেখায় দেখাও: ' + (words ? 'চালু' : 'বন্ধ'); }); }
-let shoutT; function shout(html, ms = 1200, cls = '') { const s = ui.querySelector('.shout'); if (!s) return; clearTimeout(shoutT); s.className = 'shout ' + cls; void s.offsetWidth; s.className = 'shout pop ' + cls; s.innerHTML = cls === 'arrow' ? html : `<div>${html}</div>`; if (ms) shoutT = setTimeout(() => { s.innerHTML = ''; }, ms); }
+function sure() { if ($('#ask')) return; const d = document.createElement('div'); d.className = 'panel'; d.id = 'ask'; d.innerHTML = `<h2>খেলা ছেড়ে যাবেন?</h2><div class="two"><button id="stay">খেলি</button><button id="quit">বের হন</button></div>`; ui.append(d); on('#stay', () => d.remove()); on('#quit', leave); }
+let shoutT; function shout(html, ms = 1200, cls = '') { const s = ui.querySelector('.shout'); if (!s) return; clearTimeout(shoutT); s.className = 'shout ' + cls; void s.offsetWidth; s.className = 'shout pop ' + cls; s.innerHTML = `<div>${html}</div>`; if (ms) shoutT = setTimeout(() => { s.innerHTML = ''; }, ms); }
 const foot = t => { const f = ui.querySelector('.foot'); if (f) f.textContent = t; };
 function labels() { names.innerHTML = ''; const crew = cast(); for (const [id] of stage.actors) { const p = crew.find(x => x.id === id), row = game.st?.p.find(x => x[0] === id), n = document.createElement('div'); n.className = 'name' + (id === game.meId ? ' me' : ''); n.dataset.id = id; n.innerHTML = (id === game.meId ? 'আপনি' : esc(p?.name || '')) + (row?.[3] && row[2] ? '<u></u>' : ''); names.append(n); n.w = n.offsetWidth / 2; } tags(); }
 const WHY = { wrong: 'ভুল দিকে লাফ', late: 'দেরি হয়ে গেছে', trap: 'ফাঁদে পা!' };
@@ -81,7 +80,7 @@ function onGame(e, d) {
   switch (e) {
     case 'lobby': if (game.phase === 'lobby') lobby(); break;
     case 'start': { calm(); stage.begin(game.st, cast(game.people, !d.mid), game.meId); hud(); labels(); const inPlay = !!game.me(); if (d.mid) { foot('খেলা চলছে। পরের খেলায় আপনি থাকবেন।'); break; } if (!inPlay) foot('আপনি দেখছেন।'); const w = d.at - game.now(); voice('go', d.k || 'a', w + 500); shout(inPlay ? 'রেডি?<small>কণ্ঠ যা বলবে, আঙুল সেদিকে টানুন</small>' : 'রেডি?', 0); after(() => shout('শুরু!', 800), w + 1750); break; }
-    case 'call': { let t = d.at - game.now(); after(() => { const x = ui.querySelector('.ear'); if (x) { x.classList.remove('on'); void x.offsetWidth; x.classList.add('on'); } }, t); if (d.hint || words) after(() => shout(d.say.map(m => `<span><b>${WORD[m][0]}</b>${WORD[m][1]}</span>`).join(''), Math.min(1500, d.win), 'arrow'), t + (d.hint ? 120 : 0)); for (const m of d.say) { voice(m, d.k, t); t += clipLength(m, d.k) * 1000 + 60; } break; }
+    case 'call': { let t = d.at - game.now(); after(() => { const x = ui.querySelector('.ear'); if (x) { x.classList.remove('on'); void x.offsetWidth; x.classList.add('on'); } }, t); for (const m of d.say) { voice(m, d.k, t); t += clipLength(m, d.k) * 1000 + 60; } break; }
     case 'mv': stage.hop(d.id, d.m); break;
     case 'bounce': stage.bounce(d); break;
     case 'gone': stage.remove(d.id); names.querySelector(`[data-id="${d.id}"]`)?.remove(); break;
@@ -115,10 +114,10 @@ stage.onHop = a => { if (screen === 'play') fx('hop', a.id === stage.meId ? 1 : 
 
 /** Name labels follow the heads; when two would lie on each other, the one further back moves up. */
 function tags() {
-  const l = []; for (const n of names.children) { const own = n.dataset.id === stage.meId && stage.mode === 'me', p = own ? stage.below(n.dataset.id) : stage.above(n.dataset.id); n.style.opacity = p?.on && !(own && ui.querySelector('.shout')?.textContent) ? 1 : 0; if (p) l.push({ n, own, x: Math.min(innerWidth - n.w - 4, Math.max(n.w + 4, p.x)), y: p.y }); }
+  const l = []; for (const n of names.children) { const own = n.dataset.id === stage.meId && stage.mode === 'me', p = own ? stage.below(n.dataset.id) : stage.above(n.dataset.id); n.style.opacity = p?.on && !(own && ui.querySelector('.shout')?.textContent) && !(stage.mode === 'win' && n.dataset.id !== stage.star) ? 1 : 0; if (p) l.push({ n, own, x: Math.min(innerWidth - n.w - 4, Math.max(n.w + 4, p.x)), y: p.y }); }
   l.sort((a, b) => b.y - a.y); for (let i = 0; i < l.length; i++) for (let j = 0; j < i; j++) { const p = l[i], q = l[j]; if (!p.own && !q.own && Math.abs(p.x - q.x) < p.n.w + q.n.w + 3 && q.y - p.y < 25) p.y = q.y - 25; }
   for (const { n, own, x, y } of l) n.style.transform = `translate(-50%,${own ? 0 : -100}%) translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`;
 }
 let last = performance.now(); function loop(t) { const ms = t - last, dt = Math.min(.05, ms / 1000); last = t; if (ms < 200) stage.ease(ms); stage.frame(Math.max(0, dt)); tags(); requestAnimationFrame(loop); } requestAnimationFrame(loop);
-if (Q.has('debug')) window.db = { THREE, Person, ready, get game() { return game; }, stage, get screen() { return screen; }, sound };
+if (Q.has('debug')) window.db = { THREE, Person, ready, get game() { return game; }, stage, get screen() { return screen; }, sound, voice, fx };
 home(); if (/^\d{5}$/.test(Q.get('r') || '')) askCode('', Q.get('r'));

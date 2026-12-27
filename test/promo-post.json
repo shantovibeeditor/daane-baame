@@ -1,0 +1,22 @@
+{
+ "seed": 29,
+ "w": 432,
+ "h": 540,
+ "dpr": 2.5,
+ "fy": 0.7,
+ "total": 1,
+ "free": [
+  -6,
+  150,
+  438,
+  408
+ ],
+ "css": "#ui .panel, .top, .ear, .logo, #finger { display: none !important; } #promo { position: fixed; inset: 0; pointer-events: none; color: #fff; text-align: center; font-weight: 800; } #promo i { font-style: normal; color: #ffc62b; } #promo .fade { position: absolute; inset: 66% 0 0; background: linear-gradient(transparent, #1a1422 58%); } #promo h1 { position: absolute; left: 0; right: 0; top: 24px; margin: 0; font-size: 84px; line-height: 1; text-shadow: 0 3px 22px rgba(0,0,0,.6); } #promo h2 { position: absolute; left: 0; right: 0; top: 114px; font-size: 22px; white-space: nowrap; font-weight: 700; text-shadow: 0 2px 12px rgba(0,0,0,.8); } #promo ul { position: absolute; left: 20px; right: 20px; bottom: 66px; margin: 0; padding: 0; list-style: none; display: flex; justify-content: center; gap: 9px; } #promo li { background: #ffc62b; color: #201626; border-radius: 14px; padding: 7px 13px; font-size: 20px; white-space: nowrap; line-height: 1.2; } #promo .u { position: absolute; left: 0; right: 0; bottom: 24px; font-size: 19.5px; font-weight: 700; }",
+ "shots": [
+  {
+   "len": 34,
+   "warm": 2700,
+   "html": "<div class='fade'></div><h1>ডানে <i>বামে</i></h1><h2>কণ্ঠ যা বলবে, সেদিকে লাফ! ভুল করলেই কার্ড</h2><ul><li>২ থেকে ৫ জন</li><li>যার যার ফোনে</li><li>একদম ফ্রি</li></ul><div class='u'>shantovibeeditor.github.io/daane-baame</div>"
+  }
+ ]
+}

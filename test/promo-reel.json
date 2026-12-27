@@ -1,0 +1,96 @@
+{
+ "seed": 29,
+ "w": 432,
+ "h": 768,
+ "dpr": 2.5,
+ "fy": 0.73,
+ "total": 836,
+ "free": [
+  8,
+  215,
+  424,
+  600
+ ],
+ "css": "#ui .panel, .top, .ear, .logo { display: none !important; } .shout { bottom: 20.5% !important; font-size: 54px !important; } .shout.long { font-size: 38px !important; } #promo { position: fixed; inset: 0; pointer-events: none; color: #fff; text-align: center; font-weight: 800; text-shadow: 0 3px 20px rgba(0,0,0,.65); } #promo .t { position: absolute; left: 22px; right: 22px; top: 92px; font-size: 37px; line-height: 1.12; } #promo i { font-style: normal; color: #ffc62b; } #promo h1 { margin: 0; font-size: 78px; line-height: 1; } #promo .l { position: absolute; left: 0; right: 0; top: 92px; } #promo .l p { font-size: 25px; font-weight: 700; margin-top: 8px; } #promo .e { position: absolute; left: 24px; right: 24px; bottom: 138px; display: grid; gap: 10px; justify-items: center; text-shadow: none; } #promo .e b { background: #ffc62b; color: #201626; border-radius: 16px; padding: 9px 20px; font-size: 27px; } #promo .e span { background: #fffaf1; color: #1b51bd; border-radius: 12px; padding: 6px 14px; font-size: 18.5px; font-weight: 700; } #finger { position: fixed; left: -27px; top: -27px; width: 54px; height: 54px; border-radius: 50%; background: rgba(255,255,255,.5); border: 4px solid #fff; box-shadow: 0 4px 18px rgba(0,0,0,.45); opacity: 0; pointer-events: none; } #promo .fade { position: absolute; inset: 70% 0 0; background: linear-gradient(transparent, #1a1422 55%); }",
+ "shots": [
+  {
+   "len": 2300,
+   "warm": 2600,
+   "free": [
+    -16,
+    250,
+    448,
+    620
+   ],
+   "html": "<div class='fade'></div><div class='l'><h1>ডানে <i>বামে</i></h1><p>৫ জন, ৫টা ফোন, ১টা কণ্ঠ</p></div>",
+   "js": "for (const [n, ms] of [['R', 2650], ['L', 3420]]) setTimeout(() => db.voice(n, 'a'), ms); setTimeout(() => db.fx('whistle'), 4200);"
+  },
+  {
+   "game": 1,
+   "start": 1,
+   "from": 5380,
+   "len": 1700,
+   "free": [
+    8,
+    215,
+    424,
+    600
+   ],
+   "html": "<div class='t'>কণ্ঠ যা বলবে,<br><i>সেদিকে লাফ!</i></div>"
+  },
+  {
+   "game": 1,
+   "from": 8640,
+   "len": 1500,
+   "html": "<div class='t'>কণ্ঠ যা বলবে,<br><i>সেদিকে লাফ!</i></div>"
+  },
+  {
+   "game": 1,
+   "from": 12080,
+   "len": 1350,
+   "html": "<div class='t'>কণ্ঠ যা বলবে,<br><i>সেদিকে লাফ!</i></div>"
+  },
+  {
+   "game": 1,
+   "from": 14620,
+   "len": 2100,
+   "html": "<div class='t'>কখনো একসাথে<br><i>দুইটা আদেশ!</i></div>"
+  },
+  {
+   "game": 1,
+   "from": 18460,
+   "len": 2150,
+   "html": "<div class='t'>কখনো একসাথে<br><i>দুইটা আদেশ!</i></div>"
+  },
+  {
+   "game": 1,
+   "from": 21580,
+   "len": 4550,
+   "html": "<div class='t'>ভুল করলেই<br><i>হলুদ কার্ড!</i></div>"
+  },
+  {
+   "game": 1,
+   "from": 42320,
+   "len": 3250,
+   "html": "<div class='t'>কখনো <i>ফাঁদ!</i><br>নড়লেই কার্ড</div>"
+  },
+  {
+   "game": 1,
+   "from": 76120,
+   "len": 5400,
+   "html": "<div class='t'>শেষ পর্যন্ত<br><i>টিকবে একজন</i></div>"
+  },
+  {
+   "len": 3500,
+   "free": [
+    -16,
+    200,
+    448,
+    520
+   ],
+   "js": "(document.querySelector('#no') || (document.querySelector('#out').click(), document.querySelector('#quit'))).click(); for (const [n, ms] of [['R', 1650], ['L', 2420]]) setTimeout(() => db.voice(n, 'a'), ms); setTimeout(() => db.fx('cheer'), 3100);",
+   "warm": 1500,
+   "html": "<div class='fade'></div><div class='l'><h1>ডানে <i>বামে</i></h1><p>২ থেকে ৫ জন, যার যার ফোনে</p></div><div class='e'><b>ফ্রি! ইনস্টল লাগে না</b><span>shantovibeeditor.github.io/daane-baame</span></div>"
+  }
+ ]
+}
