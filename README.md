@@ -22,6 +22,7 @@ A phone game for 2 to 5 players, made after a real-life reel: six taped boxes in
 - `node test/voice.mjs` every command is heard at the right moment
 - `node test/screens.mjs <folder> <name> 390 664 2` every screen at a real phone size, `node test/phone.mjs <folder> <name> 390 664 3 slow` the same with battery saver. Everybody plays on phones, so judge the look here, not on a computer
 - `node test/match.mjs <folder> <0|50|180>` every 3D character next to its picture, from the front, the side and the back
+- `node test/count.mjs <folder>` checks the live number on the first screen (`src/here.js`), `node test/total.mjs <built game folder>` what the owner's page at daane-baame.goatcounter.com is told (`src/count.js`); neither test sends anything there
 - `node test/promo.mjs film <folder> test/promo-reel.json` films a real match with sound for a post (picture by picture, on its own clock), `test/promo-post.json` makes the still picture
 - `node test/look.mjs <folder>`, `node test/people.mjs <folder>` pictures
 - Safari: build `../gulti-bahini/test/safari.swift`, then run it with `test/safari-look.js`

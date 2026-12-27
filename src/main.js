@@ -8,6 +8,8 @@ import { hostRoom, joinRoom } from './net.js';
 import { unlock, voice, fx, sound, setSound, clipLength } from './sound.js';
 import { qr } from './qr.js';
 import { PUBLIC_URL } from './config.js';
+import { Here } from './here.js';
+import { countOpen, countPlay } from './count.js';
 
 const Q = new URLSearchParams(location.search), $ = s => document.querySelector(s), ui = $('#ui'), names = $('#names'), stage = new Stage($('#stage'));
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])), bn = n => Number(n).toLocaleString('bn-BD'), store = { get: k => { try { return localStorage.getItem('db.' + k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem('db.' + k, v); } catch { /* private window */ } } };
@@ -26,10 +28,15 @@ const nameOf = id => cast().find(p => p.id === id)?.name || '', show = (n, html)
 const keep = async yes => { try { if (yes && !wake) wake = await navigator.wakeLock?.request('screen'); if (!yes && wake) { wake.release(); wake = null; } } catch { wake = null; } };
 addEventListener('pointerdown', unlock, true); addEventListener('touchend', unlock, true); addEventListener('keydown', unlock, true);
 
+/** How many people have the game open right now, on the edge of the first screen's panel. Tests and this computer have their own list, so they never count as people. */
+const here = new Here(Q.get('here') || (Q.has('debug') || import.meta.env.DEV ? 'test' : ''), () => screen === 'play' ? 1 : game && !game.solo ? 2 : 0);
+function crowd() { const e = ui.querySelector('.here'), t = e && here.tally(); if (!e) return; const s = t ? `<b></b>${bn(t.all)} জন অ্যাকটিভ${t.play ? `, ${bn(t.play)} জন খেলছে` : ''}` : ''; if (e.dataset.s !== s) { e.dataset.s = s; e.innerHTML = s; } }
+setInterval(crowd, 1000);
+
 /* ---------- menus ---------- */
 const FIVE = LOOKS.map((l, i) => ({ id: 'l' + i, look: i, name: l.n })), pics = FACE, lineUp = () => stage.group(FIVE, 'l' + me.look);
 /** Tells the stage which part of the screen is free, so that the people fill it. */
-function room() { const W = innerWidth, H = innerHeight, p = ui.querySelector('.panel:not(#ask)')?.getBoundingClientRect(), l = ui.querySelector('.logo')?.getBoundingClientRect(); if (!p) stage.region(4, 58, W - 4, H * .82); else if (p.left > W * .3 && H < 560) stage.region(4, l ? 90 : 8, p.left, H - 8); else stage.region(4, l ? l.bottom + 2 : 14, W - 4, Math.max(p.top - 4, 150)); }
+function room() { const W = innerWidth, H = innerHeight, p = ui.querySelector('.panel:not(#ask)')?.getBoundingClientRect(), l = ui.querySelector('.logo')?.getBoundingClientRect(); if (!p) stage.region(4, 58, W - 4, H * .82); else if (p.left > W * .3 && H < 560) stage.region(4, l ? 90 : 8, p.left, H - 8); else stage.region(4, l ? l.bottom + 2 : 14, W - 4, Math.max(p.top - 4, 150)); const e = ui.querySelector('.here'); if (e && p) { e.style.left = (p.left + p.right) / 2 + 'px'; e.style.top = p.top + 'px'; } }
 addEventListener('resize', () => setTimeout(room, 60)); document.fonts?.ready.then(() => room());
 function leave() { calm(); busy++; game?.close(); game = null; names.innerHTML = ''; keep(false); home(); }
 function home(note = '') {
@@ -37,9 +44,9 @@ function home(note = '') {
   show('home', `<div class="logo"><h1>ডানে <i>বামে</i></h1><p>কণ্ঠ যা বলবে, সেদিকে লাফ। ভুল করলেই কার্ড!</p></div>
   <form class="panel">${note ? `<p class="err" role="alert">${note}</p>` : ''}<input id="nm" maxlength="14" autocomplete="off" placeholder="আপনার নাম" aria-label="আপনার নাম" value="${esc(me.name)}">
   <div class="looks" role="group" aria-label="চরিত্র">${LOOKS.map((l, i) => `<button type="button" data-l="${i}" aria-pressed="${i === me.look}"><img src="${pics[i]}" alt=""><span${l.n.length > 12 ? ' class="tiny"' : ''}>${l.n}</span></button>`).join('')}</div>
-  <button class="big" type="button" id="solo">একা খেলুন</button><div class="two"><button type="button" id="host">রুম খুলুন</button><button type="button" id="join">কোড দিয়ে ঢুকুন</button></div></form>`);
+  <button class="big" type="button" id="solo">একা খেলুন</button><div class="two"><button type="button" id="host">রুম খুলুন</button><button type="button" id="join">কোড দিয়ে ঢুকুন</button></div></form><div class="here"></div>`);
   $('#nm').addEventListener('input', e => { me.name = e.target.value.trim(); store.set('name', me.name); }); ui.querySelector('form').addEventListener('submit', e => { e.preventDefault(); $('#nm').blur(); });
-  ui.querySelectorAll('.looks button').forEach(b => b.addEventListener('click', () => { me.look = +b.dataset.l; store.set('look', me.look); ui.querySelectorAll('.looks button').forEach(x => x.setAttribute('aria-pressed', x === b)); lineUp(); fx('hop'); }));
+  crowd(); ui.querySelectorAll('.looks button').forEach(b => b.addEventListener('click', () => { me.look = +b.dataset.l; store.set('look', me.look); ui.querySelectorAll('.looks button').forEach(x => x.setAttribute('aria-pressed', x === b)); lineUp(); fx('hop'); }));
   on('#solo', () => { game = new Host(who(), onGame); game.solo = true; for (let i = 0; i < 3; i++) game.addBot(); game.start(); }); on('#host', open); on('#join', () => askCode());
 }
 const who = () => ({ name: me.name, look: me.look }), link = code => (PUBLIC_URL || location.origin + location.pathname) + '?r=' + code;
@@ -79,7 +86,7 @@ const WHY = { wrong: 'ভুল দিকে লাফ', late: 'দেরি হ
 function onGame(e, d) {
   switch (e) {
     case 'lobby': if (game.phase === 'lobby') lobby(); break;
-    case 'start': { calm(); stage.begin(game.st, cast(game.people, !d.mid), game.meId); hud(); labels(); const inPlay = !!game.me(); if (d.mid) { foot('খেলা চলছে। পরের খেলায় আপনি থাকবেন।'); break; } if (!inPlay) foot('আপনি দেখছেন।'); const w = d.at - game.now(); voice('go', d.k || 'a', w + 500); shout(inPlay ? 'রেডি?<small>কণ্ঠ যা বলবে, আঙুল সেদিকে টানুন</small>' : 'রেডি?', 0); after(() => shout('শুরু!', 800), w + 1750); break; }
+    case 'start': { calm(); stage.begin(game.st, cast(game.people, !d.mid), game.meId); hud(); labels(); const inPlay = !!game.me(); if (d.mid) { foot('খেলা চলছে। পরের খেলায় আপনি থাকবেন।'); break; } if (inPlay) countPlay({ host: game instanceof Host, friends: game.people.filter(p => !p.bot).length > 1 }); else foot('আপনি দেখছেন।'); const w = d.at - game.now(); voice('go', d.k || 'a', w + 500); shout(inPlay ? 'রেডি?<small>কণ্ঠ যা বলবে, আঙুল সেদিকে টানুন</small>' : 'রেডি?', 0); after(() => shout('শুরু!', 800), w + 1750); break; }
     case 'call': { let t = d.at - game.now(); after(() => { const x = ui.querySelector('.ear'); if (x) { x.classList.remove('on'); void x.offsetWidth; x.classList.add('on'); } }, t); for (const m of d.say) { voice(m, d.k, t); t += clipLength(m, d.k) * 1000 + 60; } break; }
     case 'mv': stage.hop(d.id, d.m); break;
     case 'bounce': stage.bounce(d); break;
@@ -119,5 +126,5 @@ function tags() {
   for (const { n, own, x, y } of l) n.style.transform = `translate(-50%,${own ? 0 : -100}%) translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`;
 }
 let last = performance.now(); function loop(t) { const ms = t - last, dt = Math.min(.05, ms / 1000); last = t; if (ms < 200) stage.ease(ms); stage.frame(Math.max(0, dt)); tags(); requestAnimationFrame(loop); } requestAnimationFrame(loop);
-if (Q.has('debug')) window.db = { THREE, Person, ready, get game() { return game; }, stage, get screen() { return screen; }, sound, voice, fx };
-home(); if (/^\d{5}$/.test(Q.get('r') || '')) askCode('', Q.get('r'));
+if (Q.has('debug')) window.db = { THREE, Person, ready, get game() { return game; }, stage, get screen() { return screen; }, sound, voice, fx, here };
+countOpen(); home(); if (/^\d{5}$/.test(Q.get('r') || '')) askCode('', Q.get('r'));
