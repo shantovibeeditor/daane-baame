@@ -1,4 +1,5 @@
 // The voice (recorded clips in public/v) and small made-up sounds.
+import { MARK } from './config.js';
 let ac, out, noise; const clips = new Map();
 const saved = f => { try { return f(); } catch { return null; } }; // some browsers inside apps keep nothing
 export const sound = { on: saved(() => localStorage.getItem('db.sound')) !== '0' };
@@ -11,7 +12,7 @@ export function unlock() {
     try { navigator.audioSession.type = 'playback'; } catch { /* only newer iPhones: lets the voice play with the ringer off */ }
     out = ac.createGain(); out.gain.value = sound.on ? 1 : 0; const comp = ac.createDynamicsCompressor(); out.connect(comp); comp.connect(ac.destination);
     noise = ac.createBuffer(1, ac.sampleRate, ac.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-    for (const n of NAMES) fetch(`./v/${n}.wav`).then(r => r.arrayBuffer()).then(b => new Promise((y, e) => ac.decodeAudioData(b, y, e))).then(b => clips.set(n, b)).catch(() => {});
+    for (const n of NAMES) fetch(`./v/${n}.wav${MARK}`).then(r => r.arrayBuffer()).then(b => new Promise((y, e) => ac.decodeAudioData(b, y, e))).then(b => clips.set(n, b)).catch(() => {});
   }
   if (ac.state !== 'running') ac.resume().catch(() => {});
 }

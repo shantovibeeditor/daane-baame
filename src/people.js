@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import HEADS from './heads.json';
+import { MARK } from './config.js';
 /** Sizes are measured from the pictures: body width, depth and height, leg and arm thickness (lr, ar), how far apart (la, sx), head size (hs). */
 export const LOOKS = [
   { id: 'apa', wide: 1.14, deep: 1.12, lr: .105, la: .115, ar: .088, sx: .262, hs: 1.13, n: 'আপা', cut: 'sari', ear: .235 },
@@ -11,7 +12,7 @@ export const LOOKS = [
   { id: 'nana', wide: .93, deep: .98, lr: .1, la: .102, ar: .083, sx: .238, hs: .82, n: 'নানা', cut: 'panjabi', cuff: '#e6e2e6', watch: '#c3c8cf', ear: .268, rim: '#85858c' },
   { id: 'pm', wide: .9, deep: .88, up: 1.2, leg: 1.2, lr: .092, la: .1, ar: .074, sx: .236, al: .245, hs: .66, n: 'Next PM', cut: 'suit', cuff: '#e4e8f8', ear: .222 },
 ];
-export const FACE = LOOKS.map((_, i) => `./c/f${i + 1}.webp`);
+export const FACE = LOOKS.map((_, i) => `./c/f${i + 1}.webp${MARK}`);
 const D = Math.PI / 180, TW = 1024, TH = 512, FULL = TH + 160, BODY = TH / (TH + 192); // the pictures hold extra strips: closed eyes and sad mouth under the face, trousers under the clothes
 const OWN = .76, LIT = .27, own = (m, c = '#fff') => { m.toneMapped = false; m.color.set(c).multiplyScalar(LIT); m.emissive.set(c); m.emissiveIntensity = OWN; m.emissiveMap = m.map; m.needsUpdate = true; return m; };
 const mats = new Map(), mat = (c, r = .78, extra) => { const k = c + r + (extra ? JSON.stringify(extra) : ''); if (!mats.has(k)) mats.set(k, own(new THREE.MeshStandardMaterial({ roughness: r, ...extra }), c)); return mats.get(k); };
@@ -32,7 +33,7 @@ function shell(rows, { t0 = -180, t1 = 180, nt = 48, nose, uv, grow = 0 } = {}) 
 }
 /** Closed eyes and the sad mouth: a small piece of the same skin that lies over the face. */
 function patch(h, [a, c, b, d, x, y]) { const R = h.rows, y0 = R[0][0], y1 = R.at(-1)[0], n = 14, rows = [...Array(n + 1)].map((_, i) => { const v = y1 - (d + (c - d) * i / n) / TH * (y1 - y0); return [v, ...at(R, v)]; }), deg = p => p / TW * 360 - 180; return shell(rows, { t0: deg(a), t1: deg(b), nt: 22, nose: h.nose, grow: .003, uv: (t, v) => [(x + (t / 360 + .5) * TW - a) / TW, 1 - (y + (y1 - v) / (y1 - y0) * TH - c) / FULL] }); }
-const loads = [], wrap = (file, colour, extra) => { const m = own(new THREE.MeshStandardMaterial({ roughness: .75, ...extra }), colour); loads.push(() => new Promise(ok => new THREE.TextureLoader().load(`./c/${file}.webp`, t => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; m.map = t; own(m); ok(); }, undefined, ok))); return m; }, skins = HEADS.map((h, i) => wrap(i + 1, h.skin)), clothes = HEADS.map((h, i) => wrap('b' + (i + 1), h.colour.legs, { side: THREE.DoubleSide }));
+const loads = [], wrap = (file, colour, extra) => { const m = own(new THREE.MeshStandardMaterial({ roughness: .75, ...extra }), colour); loads.push(() => new Promise(ok => new THREE.TextureLoader().load(`./c/${file}.webp${MARK}`, t => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; m.map = t; own(m); ok(); }, undefined, ok))); return m; }, skins = HEADS.map((h, i) => wrap(i + 1, h.skin)), clothes = HEADS.map((h, i) => wrap('b' + (i + 1), h.colour.legs, { side: THREE.DoubleSide }));
 let all, done = false; export const ready = () => all ||= Promise.all(loads.map(f => f())).then(() => { done = true; });
 
 /* ---------- the cloth over the hair, painted on a canvas ---------- */

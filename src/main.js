@@ -30,8 +30,9 @@ addEventListener('pointerdown', unlock, true); addEventListener('touchend', unlo
 
 /** How many people have the game open right now, on the edge of the first screen's panel. Tests and this computer have their own list, so they never count as people. */
 const here = new Here(Q.get('here') || (Q.has('debug') || import.meta.env.DEV ? 'test' : ''), () => screen === 'play' ? 1 : game && !game.solo ? 2 : 0);
-function crowd() { const e = ui.querySelector('.here'), t = e && here.tally(); if (!e) return; const s = t ? `<b></b>${bn(t.all)} জন অ্যাকটিভ${t.play ? `, ${bn(t.play)} জন খেলছে` : ''}` : ''; if (e.dataset.s !== s) { e.dataset.s = s; e.innerHTML = s; } }
-setInterval(crowd, 1000);
+const offline = () => navigator.onLine === false;
+function crowd() { const e = ui.querySelector('.here'), t = e && here.tally(); if (!e) return; const s = offline() ? '<b class="off"></b>ইন্টারনেট নেই, একা খেলা যাবে' : t ? `<b></b>${bn(t.all)} জন অ্যাকটিভ${t.play ? `, ${bn(t.play)} জন খেলছে` : ''}` : ''; if (e.dataset.s !== s) { e.dataset.s = s; e.innerHTML = s; } }
+setInterval(crowd, 1000); addEventListener('online', crowd); addEventListener('offline', crowd);
 
 /* ---------- menus ---------- */
 const FIVE = LOOKS.map((l, i) => ({ id: 'l' + i, look: i, name: l.n })), pics = FACE, lineUp = () => stage.group(FIVE, 'l' + me.look);
@@ -47,17 +48,18 @@ function home(note = '') {
   <button class="big" type="button" id="solo">একা খেলুন</button><div class="two"><button type="button" id="host">রুম খুলুন</button><button type="button" id="join">কোড দিয়ে ঢুকুন</button></div></form><div class="here"></div>`);
   $('#nm').addEventListener('input', e => { me.name = e.target.value.trim(); store.set('name', me.name); }); ui.querySelector('form').addEventListener('submit', e => { e.preventDefault(); $('#nm').blur(); });
   crowd(); ui.querySelectorAll('.looks button').forEach(b => b.addEventListener('click', () => { me.look = +b.dataset.l; store.set('look', me.look); ui.querySelectorAll('.looks button').forEach(x => x.setAttribute('aria-pressed', x === b)); lineUp(); fx('hop'); }));
-  on('#solo', () => { game = new Host(who(), onGame); game.solo = true; for (let i = 0; i < 3; i++) game.addBot(); game.start(); }); on('#host', open); on('#join', () => askCode());
+  on('#solo', () => { game = new Host(who(), onGame); game.solo = true; for (let i = 0; i < 3; i++) game.addBot(); game.start(); }); on('#host', open); on('#join', () => offline() ? home(NONET) : askCode());
 }
 const who = () => ({ name: me.name, look: me.look }), link = code => (PUBLIC_URL || location.origin + location.pathname) + '?r=' + code;
+const NONET = 'বন্ধুদের সাথে খেলতে ইন্টারনেট লাগে। ইন্টারনেট ছাড়া একা খেলতে পারবেন।';
 async function open() {
-  const my = ++busy; show('wait', `<div class="panel"><h2>রুম খোলা হচ্ছে…</h2><button class="quiet" id="no">বাদ দিন</button></div>`); on('#no', leave); const g = new Host(who(), (e, d) => game === g && onGame(e, d));
+  if (offline()) { home(NONET); return; } const my = ++busy; show('wait', `<div class="panel"><h2>রুম খোলা হচ্ছে…</h2><button class="quiet" id="no">বাদ দিন</button></div>`); on('#no', leave); const g = new Host(who(), (e, d) => game === g && onGame(e, d));
   try { const room = await hostRoom(l => g.attach(l)); if (my !== busy) { room.close(); g.close(); return; } g.room = room; game = g; keep(true); lobby(); } catch { g.close(); if (my === busy) home('রুম খোলা গেল না। ইন্টারনেট দেখে আবার চেষ্টা করুন।'); }
 }
 function askCode(note = '', val = '') {
   show('code', `<form class="panel"><h2>রুমের কোড দিন</h2>${note ? `<p class="err" role="alert">${note}</p>` : ''}<input id="cd" class="codein" inputmode="numeric" maxlength="5" autocomplete="off" aria-label="রুমের কোড" value="${esc(val)}">${me.name ? '' : '<input id="nm" maxlength="14" autocomplete="off" placeholder="আপনার নাম" aria-label="আপনার নাম">'}<button class="big">ঢুকুন</button><button type="button" class="quiet" id="no">ফিরে যান</button></form>`); on('#no', () => { history.replaceState(null, '', location.pathname); home(); }); $('#nm')?.addEventListener('input', e => { me.name = e.target.value.trim(); store.set('name', me.name); });
   ui.querySelector('form').addEventListener('submit', async e => {
-    e.preventDefault(); const code = $('#cd').value.replace(/[০-৯]/g, c => c.charCodeAt(0) - 2534).replace(/\D/g, ''); if (code.length !== 5) { askCode('কোড ৫ সংখ্যার হয়।', code); return; } const my = ++busy; show('wait', `<div class="panel"><h2>রুমে ঢোকা হচ্ছে…</h2><button class="quiet" id="no">বাদ দিন</button></div>`); on('#no', leave);
+    e.preventDefault(); const code = $('#cd').value.replace(/[০-৯]/g, c => c.charCodeAt(0) - 2534).replace(/\D/g, ''); if (code.length !== 5) { askCode('কোড ৫ সংখ্যার হয়।', code); return; } if (offline()) { askCode(NONET, code); return; } const my = ++busy; show('wait', `<div class="panel"><h2>রুমে ঢোকা হচ্ছে…</h2><button class="quiet" id="no">বাদ দিন</button></div>`); on('#no', leave);
     try { const l = await joinRoom(code, { force: Q.get('net') || undefined }); if (my !== busy) { l.close(); return; } const g = new Client(l, who(), (e, d) => game === g && onGame(e, d)); game = g; g.code = code; keep(true); }
     catch (x) { if (my === busy) askCode(x.message === 'notfound' ? 'এই কোডের রুম পাওয়া গেল না।' : 'ইন্টারনেট পাওয়া যাচ্ছে না।', code); }
   });
@@ -127,4 +129,6 @@ function tags() {
 }
 let last = performance.now(); function loop(t) { const ms = t - last, dt = Math.min(.05, ms / 1000); last = t; if (ms < 200) stage.ease(ms); stage.frame(Math.max(0, dt)); tags(); requestAnimationFrame(loop); } requestAnimationFrame(loop);
 if (Q.has('debug')) window.db = { THREE, Person, ready, get game() { return game; }, stage, get screen() { return screen; }, sound, voice, fx, here };
+// After the first visit the whole game stays on the phone (tools/sw.js). A little later, so that it does not slow down the first picture.
+if (import.meta.env.PROD && 'serviceWorker' in navigator) setTimeout(() => navigator.serviceWorker.register('./sw.js').catch(() => {}), 2500);
 countOpen(); home(); if (/^\d{5}$/.test(Q.get('r') || '')) askCode('', Q.get('r'));
