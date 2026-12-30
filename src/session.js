@@ -2,6 +2,7 @@
 // people, meId, phase ('lobby' | 'play' | 'end'), now(), swipe(m), and ui(event, data).
 import { Match, botPlan, judge, MOST } from './rules.js';
 import { VER } from './config.js';
+import { pickJoke, groupOf, PAUSE } from './jokes.js';
 
 // Everybody may pick any character, also one that somebody else has. Every phone then shows its own player as picked and gives a double another
 // character (see cast() in main.js), as online carrom shows everybody their own pieces in the same colour. No name typed = the name of the character shown.
@@ -72,7 +73,7 @@ export class Host extends Base {
   close1() {
     const was = this.match.level, before = this.match.alive().length, r = this.match.close(), left = this.match.alive().length, red = r.bad.some(b => b.card === 'red'), vo = []; let wait = 0;
     if (r.all) { vo.push('all'); wait = 2600; } else if (red) { vo.push('out'); wait = 2600; if (left === 2 && before > 2) { vo.push('final'); wait = 3900; } } else if (r.bad.length) { vo.push('card'); wait = 1700; } else if (this.match.level > was && [2, 5, 8].includes(this.match.level)) { vo.push('fast'); wait = 1000; }
-    if (this.match.done) vo.push('win'); this.call = null; this.st = this.match.state(); const d = { t: 'res', n: r.n, bad: r.bad, all: r.all, trap: r.trap, want: r.want, st: this.st, vo, k: Math.random() < .5 ? 'a' : 'b' }; this.all(d); this.ui('res', d);
+    if (this.match.done) vo.push('win'); const group = groupOf(vo, this.match.done), j = pickJoke(group); if (j) wait = Math.max(wait, PAUSE[group] || 0); this.call = null; this.st = this.match.state(); const d = { t: 'res', at: this.now(), j, n: r.n, bad: r.bad, all: r.all, trap: r.trap, want: r.want, st: this.st, vo, k: Math.random() < .5 ? 'a' : 'b' }; this.all(d); this.ui('res', d);
     this.nextT = this.later(() => this.match.done ? this.end() : this.next(), this.match.done ? 4200 : wait);
   }
   end() { if (this.phase !== 'play') return; this.phase = 'end'; const d = { t: 'end', places: this.match.places, people: this.people }; this.all(d); this.ui('end', d); }

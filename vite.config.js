@@ -4,7 +4,7 @@ import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 
 const mark = parts => { const h = createHash('sha256'); parts.forEach(p => h.update(p)); return h.digest('hex').slice(0, 10); };
 /** Pictures and voice keep their names when they change, so their addresses carry this mark. */
-const media = ['c', 'v'].flatMap(d => readdirSync('public/' + d).filter(f => !f.startsWith('.')).sort().map(f => d + '/' + f)), MEDIA = mark(media.map(f => readFileSync('public/' + f)));
+const media = ['c', 'v', 'f'].flatMap(d => readdirSync('public/' + d).filter(f => !f.startsWith('.')).sort().map(f => d + '/' + f)), MEDIA = mark(media.map(f => readFileSync('public/' + f)));
 
 /** Writes dist/sw.js with the list of everything the game needs without internet. */
 const offline = { name: 'offline', apply: 'build', closeBundle() {

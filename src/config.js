@@ -5,4 +5,4 @@ export const ICE = { iceServers: [{ urls: ['stun:stun.l.google.com:19302', 'stun
 /** Added to the addresses of pictures and voice clips; it changes when one of them does, so a phone never mixes old and new ones. */
 export const MARK = typeof __MEDIA__ === 'string' ? '?' + __MEDIA__ : '';
 /** Raise this with every change to the rules or messages: phones with different numbers tell each other to update. */
-export const VER = 2;
+export const VER = 3;
