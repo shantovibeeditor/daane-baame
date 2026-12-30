@@ -14,13 +14,14 @@ A phone game for 2 to 5 players, made after a real-life reel: six taped boxes in
 - Anybody may pick any character, also one that is taken. As in online carrom, your own phone always shows you as the one you picked and gives a double another character (`cast()` in `src/main.js`).
 - Calls are random in every game: another opening move than last time, and a mood (mixed, sideways, in and out, chains) that changes every few calls.
 - `public/v/` the voice: ElevenLabs, voice "Jahed", two takes (a, b) of each line.
-- `public/f/` the funny voices, `src/jokes.js` which one belongs to which moment. The host picks one and sends its name with the result (`j`), so all phones play the same clip at the same moment; `hush()` in `src/sound.js` fades it out before every command. A new clip: put a 24 kHz mono WAV into `public/f/`, add its name in `src/jokes.js`, run `node test/jokes.test.mjs`.
+- `public/f/` the funny voices, `src/jokes.js` what each one is for. The host sends one (`fun`) at the moment of the first wrong jump in a call, so it is never late; who was only too slow gets it when the call is over. All phones start it together, the player it belongs to moves with its loudness (`stage.speak`), and `hush()` in `src/sound.js` fades it out before a command. The voice does not say card, out or all wrong any more, the funny one takes that place; `cardX`, `outX`, `allX` in `public/v/` are spare. A new clip: 24 kHz mono WAV into `public/f/`, its length and place in `src/jokes.js`, then `node test/jokes.test.mjs`.
+- The list of sounds (`paintList` in `src/main.js`) is on the first screen and in the lobby; in a room everybody hears a tap.
 - Without internet: after the first visit the whole game (2.4 MB) stays on the phone, so it opens and "একা খেলুন" works; rooms need internet. `tools/sw.js` does this, and `vite.config.js` fills in its list of files at every build. With internet the newest version always comes first. Pictures and voice are addressed with `MARK` (`src/config.js`), which changes when one of them does.
 - Raise `VER` in `src/config.js` when rules or messages change.
 
 ## Tests (the dev server must run, except for the first)
 - `node test/rules.test.mjs` rules, bot matches, and that no two games sound the same
-- `node test/jokes.test.mjs` no funny voice lies over the voice or a command, in 300 matches
+- `node test/jokes.test.mjs` 300 whole matches on a made-up clock: no funny voice lies over the voice or a command, and how soon after a mistake it comes
 - `node test/room.mjs p2p <folder>`, and the same with `relay` and `blocked`: three phones in a real room, can run side by side. `URL=https://shantovibeeditor.github.io/daane-baame/` tests the live game
 - `node test/voice.mjs` every command is heard at the right moment
 - `node test/screens.mjs <folder> <name> 390 664 2` every screen at a real phone size, `node test/phone.mjs <folder> <name> 390 664 3 slow` the same with battery saver. Everybody plays on phones, so judge the look here, not on a computer

@@ -2,7 +2,7 @@
 // people, meId, phase ('lobby' | 'play' | 'end'), now(), swipe(m), and ui(event, data).
 import { Match, botPlan, judge, MOST } from './rules.js';
 import { VER } from './config.js';
-import { pickJoke, groupOf, PAUSE } from './jokes.js';
+import { pickJoke, saying, LEN } from './jokes.js';
 
 // Everybody may pick any character, also one that somebody else has. Every phone then shows its own player as picked and gives a double another
 // character (see cast() in main.js), as online carrom shows everybody their own pieces in the same colour. No name typed = the name of the character shown.
@@ -31,6 +31,10 @@ export class Host extends Base {
   stop(t) { clearTimeout(t); this.timers.delete(t); }
   all(o) { for (const l of this.links.values()) l.send(o); }
   freeLook(want) { const used = this.people.map(p => p.look); if (!used.includes(want)) return want; for (let i = 0; i < MOST; i++) if (!used.includes(i)) return i; return want; }
+  /** How far ahead a sound must be sent so that every phone can start it together. Never so far that it feels late. */
+  lead() { let g = 0; for (const l of this.links.values()) g = Math.max(g, l.kind === 'relay' ? 250 : Math.min(250, (l.rtt || 100) / 2 + 30)); return g; }
+  /** Somebody tapped a sound in the lobby: the whole room hears it. */
+  snd(j, id = this.meId) { if (this.phase === 'play' || !Object.hasOwn(LEN, j)) return; const d = { t: 'snd', j, id }; this.all(d); this.ui('snd', d); }
   sync() { this.ui('lobby'); this.all({ t: 'lobby', people: this.people, phase: this.phase }); }
 
   setLook(n) { this.people[0].look = face(n); this.sync(); }
@@ -45,6 +49,7 @@ export class Host extends Base {
         if (this.people.length >= MOST) { const i = this.phase === 'play' ? -1 : this.people.findLastIndex(p => p.bot); if (i < 0) { link.send({ t: 'no', why: 'full' }); return; } this.people.splice(i, 1); }
         id = 'p' + ++this.seq; this.people.push({ id, name: clean(d.name), look: face(d.look) }); this.links.set(id, link); link.send({ t: 'you', id }); this.sync(); if (this.phase === 'play') link.send({ t: 'start', st: this.match.state(), at: this.now(), mid: 1 });
       } else if (d.t === 'look' && id) { const p = this.people.find(x => x.id === id); if (p) { p.look = face(d.look); this.sync(); } } else if (d.t === 'c') { if (typeof d.r === 'number') link.rtt = d.r; link.send({ t: 'c', a: d.a, h: this.now() }); }
+      else if (d.t === 'snd' && id) { const t = this.now(); if (t - (link.snd || 0) > 250) { link.snd = t; this.snd(String(d.j), id); } }
       else if (d.t === 'mv' && id && 'LROI'.includes(d.m) && d.m.length === 1 && d.dt >= 0) this.moved(id, d.n, d.m, +d.dt);
     };
     link.onClose = () => { if (!id || !this.links.has(id)) return; this.links.delete(id); this.people = this.people.filter(p => p.id !== id); this.gone(id); if (!this.closed) this.sync(); };
@@ -63,18 +68,25 @@ export class Host extends Base {
   slow() { let g = 0; for (const l of this.links.values()) g = Math.max(g, l.kind === 'relay' ? 900 : Math.min(900, (l.rtt || 120) / 2 + 160)); return g; }
   next() {
     const far = this.slow(), level = this.match.level, c = this.match.next(), at = this.now() + Math.max(this.match.gap(), far + 150), d = { t: 'call', n: c.n, say: c.say, want: c.want, at, win: c.win, k: Math.random() < .5 ? 'a' : 'b' }; if (c.n === 1) opened(c.say[0]);
-    this.all(d); this.take(d);
+    this.fun = null; this.all(d); this.take(d);
     for (const p of this.people) if (p.bot && c.moves.has(p.id)) for (const x of botPlan(c, level)) this.later(() => this.moved(p.id, c.n, x.m, x.at), at + x.at - this.now());
     this.shut = this.later(() => this.close1(), at + c.win + far + 60 - this.now());
   }
   sendMove(n, m, dt) { this.moved(this.meId, n, m, dt); }
-  moved(id, n, m, dt) { if (!this.match?.move(id, n, m, dt)) return; for (const [to, l] of this.links) if (to !== id) l.send({ t: 'mv', id, m, n }); if (id !== this.meId) this.ui('mv', { id, m }); if (this.match.settled()) this.shutSoon(); }
+  moved(id, n, m, dt) { if (!this.match?.move(id, n, m, dt)) return; for (const [to, l] of this.links) if (to !== id) l.send({ t: 'mv', id, m, n }); if (id !== this.meId) this.ui('mv', { id, m }); const c = this.match.call; if (judge(c.want, c.moves.get(id), false) === 'wrong') this.blurt(id, this.match.p.get(id).cards ? 'out' : 'card'); if (this.match.settled()) this.shutSoon(); }
+  /** The funny voice comes at the wrong jump itself, not when the call is over. One for each call: the first mistake gets it. Only the end of a command that is still being said comes first. */
+  blurt(id, group) { if (this.fun) return; const j = pickJoke(group), c = this.call, at = Math.max(this.now() + this.lead(), c ? c.at + saying(c.say) - 60 : 0); this.fun = { t: 'fun', j, id, at }; this.all(this.fun); this.ui('fun', this.fun); }
   shutSoon() { this.stop(this.shut); this.shut = this.later(() => this.close1(), 300); }
   close1() {
-    const was = this.match.level, before = this.match.alive().length, r = this.match.close(), left = this.match.alive().length, red = r.bad.some(b => b.card === 'red'), vo = []; let wait = 0;
-    if (r.all) { vo.push('all'); wait = 2600; } else if (red) { vo.push('out'); wait = 2600; if (left === 2 && before > 2) { vo.push('final'); wait = 3900; } } else if (r.bad.length) { vo.push('card'); wait = 1700; } else if (this.match.level > was && [2, 5, 8].includes(this.match.level)) { vo.push('fast'); wait = 1000; }
-    if (this.match.done) vo.push('win'); const group = groupOf(vo, this.match.done), j = pickJoke(group); if (j) wait = Math.max(wait, PAUSE[group] || 0); this.call = null; this.st = this.match.state(); const d = { t: 'res', at: this.now(), j, n: r.n, bad: r.bad, all: r.all, trap: r.trap, want: r.want, st: this.st, vo, k: Math.random() < .5 ? 'a' : 'b' }; this.all(d); this.ui('res', d);
-    this.nextT = this.later(() => this.match.done ? this.end() : this.next(), this.match.done ? 4200 : wait);
+    const was = this.match.level, before = this.match.alive().length, r = this.match.close(), left = this.match.alive().length, red = r.bad.find(b => b.card === 'red'), done = this.match.done, now = this.now(), says = []; let wait = 0, party = 0, last = null;
+    this.call = null; if (r.bad.length) this.blurt((red || r.bad[0]).id, r.all ? 'all' : red ? 'out' : 'card'); // too late or everybody wrong: nobody has been laughed at yet
+    const quiet = this.fun ? this.fun.at + LEN[this.fun.j] + 60 : now + 60;
+    if (r.all) wait = 2200; else if (red) wait = 2300; else if (r.bad.length) wait = 1500; else if (this.match.level > was && [2, 5, 8].includes(this.match.level)) { says.push(['fast', quiet]); wait = 1000; }
+    if (done) { const at = Math.max(now + 700, quiet); says.push(['win', at]); party = at + 900; last = { j: pickJoke('win'), at: party + 120 }; wait = party + 2000 - now; }
+    else if (red && left === 2 && before > 2) { const at = Math.max(now + 1100, quiet); says.push(['final', at]); wait = at + 1150 - now; }
+    wait = Math.max(wait, quiet + 60 - now);
+    this.st = this.match.state(); const d = { t: 'res', n: r.n, bad: r.bad, all: r.all, trap: r.trap, want: r.want, st: this.st, says, party, last, k: Math.random() < .5 ? 'a' : 'b' }; this.all(d); this.ui('res', d);
+    this.nextT = this.later(() => this.match.done ? this.end() : this.next(), wait);
   }
   end() { if (this.phase !== 'play') return; this.phase = 'end'; const d = { t: 'end', places: this.match.places, people: this.people }; this.all(d); this.ui('end', d); }
   close() { if (this.closed) return; this.all({ t: 'bye' }); this.closed = true; clearInterval(this.beat); for (const t of this.timers) clearTimeout(t); setTimeout(() => { for (const l of this.links.values()) l.close(); this.room?.close(); }, 250); }
@@ -98,12 +110,15 @@ export class Client extends Base {
       case 'start': this.phase = 'play'; this.st = d.st; this.call = null; this.ui('start', d); break;
       case 'call': if (this.phase === 'play') this.take(d); break;
       case 'mv': this.ui('mv', d); break;
+      case 'fun': this.ui('fun', d); break;
+      case 'snd': if (d.id !== this.meId) this.ui('snd', d); break;
       case 'gone': this.st = d.st; this.ui('gone', d); break;
       case 'res': this.call = null; this.st = d.st; this.ui('res', d); break;
       case 'end': this.phase = 'end'; this.people = d.people; this.ui('end', d); break;
       case 'bye': this.lost('bye'); break;
     }
   }
+  snd(j) { this.ui('snd', { j, id: this.meId }); this.link.send({ t: 'snd', j }); }
   setLook(look) { this.link.send({ t: 'look', look }); }
   sendMove(n, m, dt) { this.link.send({ t: 'mv', n, m, dt }); }
   lost(why) { if (this.closed) return; this.close(); this.ui('closed', why); }

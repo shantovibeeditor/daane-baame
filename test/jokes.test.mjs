@@ -1,16 +1,27 @@
-// The funny voices against the real length of every clip: none may lie over the voice or over the next command. Usage: node test/jokes.test.mjs
+// Whole matches of the real host on a made-up clock, with the real length of every clip: nothing may lie over a command or over the voice. Usage: node test/jokes.test.mjs
 import { readFileSync, readdirSync } from 'node:fs';
-import { Match, botPlan } from '../src/rules.js';
-import { JOKES, JOKE_FILES, START, PAUSE, pickJoke, groupOf } from '../src/jokes.js';
+let now = 0, id = 0; const jobs = new Map(); // the made-up clock
+globalThis.performance.now = () => now; globalThis.setTimeout = (f, ms = 0) => { jobs.set(++id, { f, t: now + Math.max(0, ms) }); return id; }; globalThis.clearTimeout = i => jobs.delete(i); globalThis.setInterval = () => 0; globalThis.clearInterval = () => {};
+const { Host } = await import('../src/session.js'), { FLIP } = await import('../src/rules.js'), { JOKES, JOKE_FILES, BOARD, LEN, saying, pickJoke } = await import('../src/jokes.js');
 let bad = 0; const ok = (c, m) => { if (!c) bad++; console.log((c ? 'ok   ' : 'FAIL ') + m); };
-const wav = f => { const b = readFileSync(new URL('../public/' + f, import.meta.url)); let p = 12, rate = 0, bytes = 0, ch = 0; while (p + 8 <= b.length) { const id = b.toString('latin1', p, p + 4), n = b.readUInt32LE(p + 4); if (id === 'fmt ') { ch = b.readUInt16LE(p + 10); rate = b.readUInt32LE(p + 12); bytes = b.readUInt32LE(p + 16); } if (id === 'data') return { ms: Math.min(n, b.length - p - 8) / bytes * 1000, rate, ch }; p += 8 + n + (n & 1); } };
-const len = Object.fromEntries(JOKE_FILES.map(n => [n, wav(`f/${n}.wav`)])), say = (n, k) => wav(`v/${n}${k}.wav`).ms;
-ok(readdirSync(new URL('../public/f', import.meta.url)).filter(f => f.endsWith('.wav')).length === JOKE_FILES.length && Object.values(len).every(x => x.rate === 24000 && x.ch === 1), `${JOKE_FILES.length} clips, all there and in the right format`);
-/** When the voice has finished, counted as result() in main.js does. */
-const spoken = (vo, k) => { let t = 60, end = 0; for (const v of vo) { end = t + say(v, k); t += say(v, 'a') + (v === 'final' || v === 'win' ? 100 : 450); } return end; };
-const VO = { card: ['card'], out: ['out'], all: ['all'], final: ['out', 'final'], win: ['out', 'win'] };
-for (const g of Object.keys(START)) { const end = Math.max(spoken(VO[g], 'a'), spoken(VO[g], 'b')), long = Math.max(...JOKES[g].map(n => len[n].ms)); ok(START[g] >= end, `${g}: voice ends at ${Math.round(end)}, joke starts at ${START[g]}`); if (PAUSE[g]) ok(START[g] + long <= PAUSE[g], `${g}: joke ends at ${Math.round(START[g] + long)}, next call not before ${PAUSE[g]}`); }
-{ let over = 0, twice = 0, n = 0, cards = 0, funny = 0; const last = {};
-  for (let i = 0; i < 300; i++) { const m = new Match(['a', 'b', 'c', 'd', 'e'].slice(0, 2 + i % 4)); while (!m.done && m.n < 400) { const c = m.next(), lv = m.level; for (const p of m.alive()) for (const x of botPlan(c, lv)) m.move(p.id, c.n, x.m, x.at); const before = m.alive().length, r = m.close(), left = m.alive().length, vo = r.all ? ['all'] : r.bad.some(b => b.card === 'red') ? left === 2 && before > 2 ? ['out', 'final'] : ['out'] : r.bad.length ? ['card'] : [], g = groupOf(vo, m.done), j = pickJoke(g); if (g === 'card') { cards++; if (j) funny++; } if (!j) continue; n++; if (JOKES[g].length > 1 && last[g] === j) twice++; last[g] = j; if (g !== 'win' && START[g] + len[j].ms > PAUSE[g] + m.gap()) over++; } }
-  ok(n > 300 && !over, `${n} jokes in 300 matches, ${over} over a command`); ok(!twice, 'never the same clip twice in a row'); ok(funny / cards > .4 && funny / cards < .6, `${Math.round(funny / cards * 100)}% of the yellow cards get one`); }
+const wav = f => { const b = readFileSync(new URL('../public/' + f, import.meta.url)); let p = 12, rate = 0, bytes = 0, ch = 0; while (p + 8 <= b.length) { const k = b.toString('latin1', p, p + 4), n = b.readUInt32LE(p + 4); if (k === 'fmt ') { ch = b.readUInt16LE(p + 10); rate = b.readUInt32LE(p + 12); bytes = b.readUInt32LE(p + 16); } if (k === 'data') return { ms: Math.min(n, b.length - p - 8) / bytes * 1000, rate, ch }; p += 8 + n + (n & 1); } };
+const files = readdirSync(new URL('../public/f', import.meta.url)).filter(f => f.endsWith('.wav')).map(f => f.slice(0, -4));
+ok(files.sort().join() === [...JOKE_FILES].sort().join() && JOKE_FILES.every(n => { const w = wav(`f/${n}.wav`); return w.rate === 24000 && w.ch === 1 && Math.abs(w.ms - LEN[n]) < 12; }), `${files.length} clips, right format, lengths as written`);
+ok(BOARD.length === JOKE_FILES.length && new Set(BOARD.map(x => x[0])).size === BOARD.length && BOARD.every(x => LEN[x[0]]), 'every clip is in the list once'); ok(Object.values(JOKES).flat().every(n => LEN[n]) && 'LROI'.split('').every(m => saying([m]) >= Math.max(wav(`v/${m}a.wav`).ms, wav(`v/${m}b.wav`).ms) + 60), 'commands are never longer than planned');
+{ let same = 0, seen = new Set(), was = ''; for (let i = 0; i < 600; i++) { const j = pickJoke('out'); if (j === was) same++; was = j; seen.add(j); } ok(!same && seen.size === JOKES.out.length, 'clips are dealt like cards, never the same twice in a row'); }
+let over = [], n = 0, mistakes = 0, silent = 0, ends = 0; const late = [], gaps = [];
+for (let g = 0; g < 300; g++) {
+  jobs.clear(); const said = [], fun = []; let call = null, res = null, over1 = false;
+  const h = new Host({ name: 'x', look: 0 }, (e, d) => {
+    if (e === 'call') { said.push(['command', d.at, d.at + saying(d.say) - 60]); if (res) gaps.push(d.at - res); res = null; call = { d, wrong: 0 }; if (h.playing()) { const w = Math.random() < .25, off = d.at + 300 + Math.random() * 500 - now; if (Math.random() > .1) d.want.forEach((m, i) => setTimeout(() => h.swipe(w ? FLIP[m] : m), off + i * 350)); } }
+    if (e === 'fun') { fun.push([d.j, d.at, d.at + LEN[d.j]]); n++; if (call && !res) late.push(d.at - now); }
+    if (e === 'res') { res = now; if (d.bad.length) { mistakes++; if (!h.fun) silent++; } for (const [v, at] of d.says) said.push([v, at, at + Math.max(wav(`v/${v}a.wav`).ms, wav(`v/${v}b.wav`).ms)]); if (d.last) fun.push([d.last.j, d.last.at, d.last.at + LEN[d.last.j]]); }
+    if (e === 'end') { over1 = true; ends++; }
+  });
+  for (let i = 0; i < 1 + g % 4; i++) h.addBot(); h.start(); while (!over1 && jobs.size) { let k, b; for (const [i, j] of jobs) if (!b || j.t < b.t) { b = j; k = i; } jobs.delete(k); now = b.t; b.f(); }
+  for (const f of fun) for (const s of said) if (f[1] < s[2] && s[1] < f[2]) over.push(f[0] + ' over ' + s[0]);
+  h.closed = true;
+}
+late.sort((a, b) => a - b); gaps.sort((a, b) => a - b); ok(ends === 300, 'all 300 matches end'); ok(!over.length, `${n} funny voices, ${over.length} over the voice or a command ${[...new Set(over)].slice(0, 4)}`); ok(!silent, `every one of ${mistakes} mistakes gets one`);
+ok(late[late.length >> 1] === 0, `after a wrong jump: middle ${Math.round(late[late.length >> 1])} ms, nine of ten within ${Math.round(late[Math.floor(late.length * .9)])} ms`); ok(gaps[0] > 300, `from a result to the next command: shortest ${Math.round(gaps[0])}, middle ${Math.round(gaps[gaps.length >> 1])} ms`);
 console.log(bad ? bad + ' problem(s)' : 'jokes ok'); process.exit(bad ? 1 : 0);

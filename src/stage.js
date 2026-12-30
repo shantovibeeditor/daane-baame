@@ -44,7 +44,9 @@ class Actor {
       if (this.mood === 'cheer') { const j = Math.abs(Math.sin(t * 7.5 + this.beat)); this.lift = this.bench ? 0 : j * .2; q = { c: .12 + (1 - j) * .28, ol: 2.5 + Math.sin(t * 14) * .2, or: 2.5 - Math.sin(t * 14) * .2, fl: 0, fr: 0, el: .25, er: .25, smile: 1.6, twist: Math.sin(t * 3.7) * .3 }; } else this.lift = 0;
     }
     if (this.bench) { this.walk(dt); if (this.bench.done) q = this.mood === 'cheer' ? { sit: 1, c: 0, ol: 2.3 + Math.sin(t * 13) * .3, or: 2.3 - Math.sin(t * 13) * .3, el: .3, er: .3, smile: 1.5 } : { sit: 1, c: 0, fl: .75, fr: .75, ol: .16, or: .16, el: .75, er: .75, bend: .16, look: Math.sin(t * .8 + this.beat) * .4, nod: .06, smile: .5 }; }
-    this.man.pose(q, dt, this.h ? 26 : 15); this.place(); const y = this.g.position.y; this.shade.position.set(this.g.position.x, .012, this.g.position.z); this.shade.scale.setScalar(this.bench?.done ? .001 : 1 - Math.min(.45, y * .7)); this.shade.material.opacity = .5 - Math.min(.32, y * .5);
+    let fast = this.h ? 26 : 15;
+    if (this.talk > 0) { this.talk -= dt; const v = this.stage.voice?.() || 0; if (v > .02) { fast = 30; q = { ...q, c: (q.c || 0) + v * .22, nod: (q.nod || 0) - v * .55, bend: (q.bend || 0) - v * .12, ol: (q.ol || 0) + v * 1.1, or: (q.or || 0) + v * 1.1, smile: v > .42 ? -1 : 1.4 }; } }
+    this.man.pose(q, dt, fast); this.place(); const y = this.g.position.y; this.shade.position.set(this.g.position.x, .012, this.g.position.z); this.shade.scale.setScalar(this.bench?.done ? .001 : 1 - Math.min(.45, y * .7)); this.shade.material.opacity = .5 - Math.min(.32, y * .5);
   }
   /** Out: hop away to the bench and watch from there. */
   leaveRing() { const s = this.stage.benchSeat(this.seat), from = this.g.position.clone(); from.y = 0; this.bench = { from, to: s.pos.setY(s.pos.y - this.man.high), ry: s.ry, t: 0, r0: this.g.rotation.y, done: false }; this.q = []; this.h = null; }
@@ -119,8 +121,8 @@ export class Stage {
   begin(st, people, meId) { for (const a of this.actors.values()) a.drop(); this.actors.clear(); this.fits = {}; this.star = null; this.meId = meId; this.rings.forEach(r => this.scene.remove(r.m)); this.rings = []; let i = 0; for (const [id, box, , alive] of st.p) { const info = people.find(p => p.id === id); if (!info) continue; const a = new Actor(this, info, i++); this.actors.set(id, a); a.put(box ?? 0, !!st.out, true); a.place(); if (!alive) { a.leaveRing(); a.bench.t = .999; } } this.block(st.bl, true); this.mode = this.actors.has(meId) && !this.actors.get(meId).bench ? 'me' : 'show'; const me = this.actors.get(meId); if (me) this.camAng = near(me.ang, this.camAng); }
   hop(id, m) { this.actors.get(id)?.jump(m, this.blocked); }
   bounce(id) { this.actors.get(id)?.bounce(); }
-  /** Waves the arms again, for as long as the funny voice laughs. Who sits on the bench already stays there. */
-  wobble(id, secs) { const a = this.actors.get(id); if (a && !a.bench) a.feel('oops', secs); }
+  /** Whose funny voice this is: for `secs` that player's head, arms and mouth move with how loud it is (`voice` is set in main.js). */
+  speak(id, secs, shaky) { const a = this.actors.get(id); if (!a) return; for (const x of this.actors.values()) x.talk = 0; a.talk = secs; if (shaky && !a.bench) a.feel('oops', secs); }
   remove(id) { this.actors.get(id)?.drop(); this.actors.delete(id); }
   /** The call is over: mistakes stumble first, then everybody goes to the right place. */
   settle(st, bad) { const slow = new Set(bad.map(b => b.id)), n = ++this.turn || (this.turn = 1); for (const b of bad) { const a = this.actors.get(b.id); a?.feel('oops', b.card === 'red' ? 1.1 : .95); } const seats = () => { if (n !== this.turn) return; for (const [id, box, , alive] of st.p) { const a = this.actors.get(id); if (!a || a.bench) continue; if (!alive) { a.leaveRing(); if (id === this.meId) this.mode = 'show'; } else a.put(box, !!st.out); } this.block(st.bl); }; if (slow.size) { for (const [id, box, , alive] of st.p) if (!slow.has(id) && alive && st.bl.join() === this.blocked.join()) this.actors.get(id)?.put(box, !!st.out); setTimeout(seats, 1000); } else seats(); }

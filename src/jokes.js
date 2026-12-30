@@ -1,22 +1,24 @@
-// The funny voices (public/f): which one belongs to which moment, when it starts, and how long the host then waits before the next call.
-// No sound and no screen in here, so test/jokes.test.mjs can check that none of them lies over a command or over the voice.
+// The funny voices (public/f): what each one is for, how long it lasts, and the list in the lobby.
+// No sound and no screen in here, so test/jokes.test.mjs can check whole games on a made-up clock.
+/** Milliseconds of every clip. The host plans with these; the test compares them with the files. */
+export const LEN = { card1: 1045, card2: 1240, join1: 1380, again1: 1465, out1: 1780, out2: 1755, out3: 1855, all1: 2040, final1: 2100, final2: 2050, win1: 2595, win2: 2625, win3: 2290, win4: 1955 };
+export const JOKE_FILES = Object.keys(LEN);
+/** Which clips a moment picks from. Short ones for a yellow card, because it is the most common; the names are only the names of the files. */
 export const JOKES = {
-  card: ['card1', 'card2'], out: ['out1', 'out2', 'out3'], all: ['all1'], final: ['final1', 'final2'], win: ['win1', 'win2', 'win3', 'win4'],
+  card: ['card1', 'card2', 'join1'], out: ['out1', 'out2', 'out3', 'final1', 'final2', 'win4'], all: ['all1', 'win1'], win: ['win1', 'win2', 'win3'],
   join: ['join1'], again: ['again1'],
 };
-export const JOKE_FILES = Object.values(JOKES).flat();
-/** Milliseconds after a result until the joke starts: right after the voice has finished its own words (for a win: after the cheer). */
-export const START = { card: 850, out: 700, all: 1850, final: 2150, win: 3300 };
-/** The host's pause after a result with a joke. A win needs none: the joke runs on into the last screen. */
-export const PAUSE = { card: 2300, out: 2600, all: 4000, final: 4400 };
-/** A yellow card is common, so only every other one gets a joke. */
-const HOW_OFTEN = { card: .5 };
+/** The list of sounds: every clip with a name to tap on. */
+export const BOARD = [['join1', 'আরে বস ১'], ['out2', 'আরে বস ২'], ['card2', 'আরে বস ৩'], ['final1', 'আরে বস ৪'], ['final2', 'রিল্যাক্স ১'], ['win1', 'হাসি'], ['win4', 'রিল্যাক্স ২'], ['win2', 'ঢেলে দেই ১'], ['card1', 'ঢেলে দেই ২'], ['win3', 'ঢেলে দেই ৩'], ['out3', 'ঢেলে দেই ৪'], ['out1', 'কুকুর ১'], ['all1', 'কুকুর ২'], ['again1', 'নির্বাচন']];
 
-const last = {};
-/** One clip of a group, never the same one twice in a row when there are others. */
+/** How long the voice needs to say a command, the slower take plus the small pause after it. */
+const SAY = { L: 605, R: 640, O: 665, I: 730 };
+export const saying = say => say.reduce((t, m) => t + SAY[m], 0);
+
+const decks = {}, last = {};
+/** Deals the clips of a group like cards: all of them once, in a new order, before one comes again. */
 export function pickJoke(group, rnd = Math.random) {
-  const l = JOKES[group]; if (!l || rnd() >= (HOW_OFTEN[group] ?? 1)) return ''; const free = l.length > 1 ? l.filter(x => x !== last[group]) : l;
-  return last[group] = free[Math.floor(rnd() * free.length)];
+  const l = JOKES[group]; if (!l) return ''; let d = decks[group];
+  if (!d?.length) { d = decks[group] = [...l]; for (let i = d.length - 1; i > 0; i--) { const k = Math.floor(rnd() * (i + 1)); [d[i], d[k]] = [d[k], d[i]]; } if (d.length > 1 && d[d.length - 1] === last[group]) d.unshift(d.pop()); }
+  return last[group] = d.pop();
 }
-/** What a result is about, for the jokes: only the biggest thing counts. */
-export const groupOf = (vo, done) => done ? 'win' : ['all', 'final', 'out', 'card'].find(x => vo.includes(x)) || '';

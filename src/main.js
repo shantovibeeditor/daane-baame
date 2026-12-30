@@ -5,8 +5,8 @@ import { LOOKS, FACE, Person, ready } from './people.js';
 import * as THREE from 'three';
 import { Host, Client } from './session.js';
 import { hostRoom, joinRoom } from './net.js';
-import { unlock, voice, fx, sound, setSound, clipLength, joke, hush } from './sound.js';
-import { JOKES, START, groupOf } from './jokes.js';
+import { unlock, voice, fx, sound, setSound, clipLength, joke, joked, hush, loudness, fetchAll } from './sound.js';
+import { JOKES, BOARD, LEN } from './jokes.js';
 import { qr } from './qr.js';
 import { PUBLIC_URL } from './config.js';
 import { Here } from './here.js';
@@ -25,7 +25,7 @@ function cast(list = game.people, fresh = false) {
   for (const p of order) if (!given.has(p.id)) { const n = LOOKS.findIndex((_, i) => !used.has(i)); given.set(p.id, n < 0 ? p.look : n); used.add(n); }
   return list.map(p => { const look = given.get(p.id); return { ...p, look, name: p.name || LOOKS[look].n }; });
 }
-const nameOf = id => cast().find(p => p.id === id)?.name || '', show = (n, html) => { screen = n; ui.innerHTML = html; room(); }, on = (sel, fn) => ui.querySelector(sel)?.addEventListener('click', fn);
+const nameOf = id => cast().find(p => p.id === id)?.name || '', show = (n, html) => { screen = n; ui.classList.remove('listening'); ui.innerHTML = html; room(); }, on = (sel, fn) => ui.querySelector(sel)?.addEventListener('click', fn);
 const keep = async yes => { try { if (yes && !wake) wake = await navigator.wakeLock?.request('screen'); if (!yes && wake) { wake.release(); wake = null; } } catch { wake = null; } };
 addEventListener('pointerdown', unlock, true); addEventListener('touchend', unlock, true); addEventListener('keydown', unlock, true);
 
@@ -38,7 +38,7 @@ setInterval(crowd, 1000); addEventListener('online', crowd); addEventListener('o
 /* ---------- menus ---------- */
 const FIVE = LOOKS.map((l, i) => ({ id: 'l' + i, look: i, name: l.n })), pics = FACE, lineUp = () => stage.group(FIVE, 'l' + me.look);
 /** Tells the stage which part of the screen is free, so that the people fill it. */
-function room() { const W = innerWidth, H = innerHeight, p = ui.querySelector('.panel:not(#ask)')?.getBoundingClientRect(), l = ui.querySelector('.logo')?.getBoundingClientRect(); if (!p) stage.region(4, 58, W - 4, H * .82); else if (p.left > W * .3 && H < 560) stage.region(4, l ? 90 : 8, p.left, H - 8); else stage.region(4, l ? l.bottom + 2 : 14, W - 4, Math.max(p.top - 4, 150)); const e = ui.querySelector('.here'); if (e && p) { e.style.left = (p.left + p.right) / 2 + 'px'; e.style.top = p.top + 'px'; } }
+function room() { const W = innerWidth, H = innerHeight, p = (ui.querySelector('#snds') || ui.querySelector('.panel:not(#ask)'))?.getBoundingClientRect(), l = ui.querySelector('.logo')?.getBoundingClientRect(); if (!p) stage.region(4, 58, W - 4, H * .82); else if (p.left > W * .3 && H < 560) stage.region(4, l ? 90 : 8, p.left, H - 8); else stage.region(4, l ? l.bottom + 2 : 14, W - 4, Math.max(p.top - 4, 150)); const e = ui.querySelector('.here'); if (e && p) { e.style.left = (p.left + p.right) / 2 + 'px'; e.style.top = p.top + 'px'; } }
 addEventListener('resize', () => setTimeout(room, 60)); document.fonts?.ready.then(() => room());
 function leave() { calm(); hush(); busy++; game?.close(); game = null; names.innerHTML = ''; keep(false); home(); }
 function home(note = '') {
@@ -46,10 +46,10 @@ function home(note = '') {
   show('home', `<div class="logo"><h1>ডানে <i>বামে</i></h1><p>কণ্ঠ যা বলবে, সেদিকে লাফ। ভুল করলেই কার্ড!</p></div>
   <form class="panel">${note ? `<p class="err" role="alert">${note}</p>` : ''}<input id="nm" maxlength="14" autocomplete="off" placeholder="আপনার নাম" aria-label="আপনার নাম" value="${esc(me.name)}">
   <div class="looks" role="group" aria-label="চরিত্র">${LOOKS.map((l, i) => `<button type="button" data-l="${i}" aria-pressed="${i === me.look}"><img src="${pics[i]}" alt=""><span${l.n.length > 12 ? ' class="tiny"' : ''}>${l.n}</span></button>`).join('')}</div>
-  <button class="big" type="button" id="solo">একা খেলুন</button><div class="two"><button type="button" id="host">রুম খুলুন</button><button type="button" id="join">কোড দিয়ে ঢুকুন</button></div></form><div class="here"></div>`);
+  <button class="big" type="button" id="solo">একা খেলুন</button><div class="two"><button type="button" id="host">রুম খুলুন</button><button type="button" id="join">কোড দিয়ে ঢুকুন</button></div><button class="line" type="button" id="sl">মজার শব্দ শুনুন</button></form><div class="here"></div>`);
   $('#nm').addEventListener('input', e => { me.name = e.target.value.trim(); store.set('name', me.name); }); ui.querySelector('form').addEventListener('submit', e => { e.preventDefault(); $('#nm').blur(); });
   crowd(); ui.querySelectorAll('.looks button').forEach(b => b.addEventListener('click', () => { me.look = +b.dataset.l; store.set('look', me.look); ui.querySelectorAll('.looks button').forEach(x => x.setAttribute('aria-pressed', x === b)); lineUp(); fx('hop'); }));
-  on('#solo', () => { game = new Host(who(), onGame); game.solo = true; for (let i = 0; i < 3; i++) game.addBot(); game.start(); }); on('#host', open); on('#join', () => offline() ? home(NONET) : askCode());
+  on('#solo', () => { game = new Host(who(), onGame); game.solo = true; for (let i = 0; i < 3; i++) game.addBot(); game.start(); }); on('#host', open); on('#join', () => offline() ? home(NONET) : askCode()); on('#sl', openList); paintList();
 }
 const who = () => ({ name: me.name, look: me.look }), link = code => (PUBLIC_URL || location.origin + location.pathname) + '?r=' + code;
 const NONET = 'বন্ধুদের সাথে খেলতে ইন্টারনেট লাগে। ইন্টারনেট ছাড়া একা খেলতে পারবেন।';
@@ -68,17 +68,27 @@ function askCode(note = '', val = '') {
 /** Somebody new in the room is greeted on every phone; after a match the room gets its own line instead. Bots and the one who opened the room are not greeted. */
 function greet() {
   const g = game, met = g.met ||= new Set(['h']), fresh = g.people.filter(p => !p.bot && !met.has(p.id)); for (const p of g.people) met.add(p.id);
-  if (g.played) { g.played = false; joke(JOKES.again[0]); } else if (fresh.length) joke(JOKES.join[0]);
+  if (g.played) { g.played = false; loud(JOKES.again[0], g.meId); } else if (fresh.length) loud(JOKES.join[0], fresh[fresh.length - 1].id);
 }
 function lobby() {
   calm(); greet(); names.innerHTML = ''; const host = game instanceof Host, code = game.room?.code || game.code, n = game.people.length, bots = game.people.filter(p => p.bot).length, crew = cast(game.people, true); stage.group(crew, game.meId);
-  show('lobby', `<div class="panel"><div class="room"><div><p class="soft">রুমের কোড</p><div class="code">${code}</div></div>${host ? '<canvas id="qr" aria-label="রুমের QR কোড"></canvas>' : ''}</div>${host ? '<button class="line" id="share">বন্ধুদের লিংক পাঠান</button>' : ''}
+  show('lobby', `<div class="panel"><div class="room"><div><p class="soft">রুমের কোড</p><div class="code">${code}</div></div>${host ? '<canvas id="qr" aria-label="রুমের QR কোড"></canvas>' : ''}</div>${host ? '<div class="two"><button id="share">লিংক পাঠান</button><button id="sl">মজার শব্দ</button></div>' : '<button class="line" id="sl">মজার শব্দ</button>'}
   <div class="looks mini" role="group" aria-label="আপনার চরিত্র">${LOOKS.map((l, i) => `<button type="button" data-l="${i}" aria-label="${l.n}" aria-pressed="${i === me.look}"><img src="${pics[i]}" alt=""></button>`).join('')}</div>
   <ul class="team">${crew.map(p => `<li class="${p.id === game.meId ? 'me' : ''}"><img src="${pics[p.look]}" alt="">${esc(p.name)}</li>`).join('')}</ul>
   ${host ? `<div class="two"><button id="more" ${n >= 5 ? 'disabled' : ''}>বট যোগ</button><button id="less" ${bots ? '' : 'disabled'}>বট বাদ</button></div><button class="big" id="go" ${n < 2 ? 'disabled' : ''}>${n < 2 ? 'আরেকজন লাগবে' : 'খেলা শুরু'}</button>` : `<p class="soft" style="text-align:center">যে রুম খুলেছে সে শুরু করবে।</p>`}<button class="quiet" id="no">বের হন</button></div>`);
   ui.querySelectorAll('.looks button').forEach(b => b.addEventListener('click', () => { me.look = +b.dataset.l; store.set('look', me.look); game.setLook(me.look); fx('hop'); }));
-  on('#no', leave); on('#more', () => game.addBot()); on('#less', () => game.dropBot()); on('#go', () => game.start()); if ($('#qr')) paintQr($('#qr'), link(code));
+  on('#no', leave); on('#more', () => game.addBot()); on('#less', () => game.dropBot()); on('#go', () => game.start()); on('#sl', openList); paintList(); if ($('#qr')) paintQr($('#qr'), link(code));
   on('#share', async () => { const url = link(code), text = `ডানে বামে খেলতে আসেন! রুমের কোড ${code}`; try { if (navigator.share) await navigator.share({ text, url }); else { copy(text + ' ' + url); $('#share').textContent = 'লিংক কপি হয়েছে'; } } catch { /* closed */ } });
+}
+/** Plays a funny voice now and lets its player move with it. Right after the first touch the clips may still be opening, so it tries for a moment. */
+function loud(j, id, tries = 12) { if (joke(j)) { stage.speak(id, LEN[j] / 1000 + .1); const b = ui.querySelector(`#snds [data-j="${j}"]`); ui.querySelectorAll('#snds .on').forEach(x => x.classList.remove('on')); if (b) { void b.offsetWidth; b.style.setProperty('--ms', LEN[j] + 'ms'); b.classList.add('on'); } } else if (tries && sound.on) after(() => screen !== 'play' && loud(j, id, tries - 1), 100); }
+/** The list of all funny voices, on the first screen and in a room. In a room everybody hears what one taps. */
+let list = false; const openList = () => { list = true; paintList(); };
+function paintList() {
+  if (!list) return; ui.querySelector('#snds')?.remove(); const d = document.createElement('div'); d.className = 'panel'; d.id = 'snds';
+  d.innerHTML = `<div><h2>মজার শব্দ</h2><p class="soft">${game ? 'চাপলে রুমের সবাই শুনবে।' : 'চাপলেই শব্দ হবে।'}</p></div><div class="snds">${BOARD.map(([j, n]) => `<button type="button" data-j="${j}">${n}</button>`).join('')}</div><button class="quiet" type="button" id="snx">ফিরে যান</button>`;
+  ui.append(d); ui.classList.add('listening'); room(); on('#snx', () => { list = false; d.remove(); ui.classList.remove('listening'); room(); });
+  d.querySelectorAll('[data-j]').forEach(b => b.addEventListener('click', () => { if (!sound.on) setSound(true); if (game) game.snd(b.dataset.j); else loud(b.dataset.j, 'l' + me.look); }));
 }
 /** Works on plain http too, where phones offer neither the share sheet nor the clipboard. */
 function copy(t) { const a = document.createElement('textarea'); a.value = t; a.style.cssText = 'position:fixed;opacity:0;user-select:text;-webkit-user-select:text'; document.body.append(a); a.select(); a.setSelectionRange(0, t.length); document.execCommand('copy'); a.remove(); }
@@ -94,7 +104,9 @@ const WHY = { wrong: 'ভুল দিকে লাফ', late: 'দেরি হ
 function onGame(e, d) {
   switch (e) {
     case 'lobby': if (game.phase === 'lobby') lobby(); break;
-    case 'start': { calm(); stage.begin(game.st, cast(game.people, !d.mid), game.meId); hud(); labels(); const inPlay = !!game.me(); game.played = true; if (d.mid) { foot('খেলা চলছে। পরের খেলায় আপনি থাকবেন।'); break; } if (inPlay) countPlay({ host: game instanceof Host, friends: game.people.filter(p => !p.bot).length > 1 }); else foot('আপনি দেখছেন।'); const w = d.at - game.now(); hush(w + 500); voice('go', d.k || 'a', w + 500); shout(inPlay ? 'রেডি?<small>কণ্ঠ যা বলবে, আঙুল সেদিকে টানুন</small>' : 'রেডি?', 0); after(() => shout('শুরু!', 800), w + 1750); break; }
+    case 'fun': { const w = d.at - game.now(); joke(d.j, w); after(() => stage.speak(d.id, LEN[d.j] / 1000, true), w); break; }
+    case 'snd': if (screen !== 'play') loud(d.j, d.id); break;
+    case 'start': { calm(); list = false; stage.begin(game.st, cast(game.people, !d.mid), game.meId); hud(); labels(); const inPlay = !!game.me(); game.played = true; if (d.mid) { foot('খেলা চলছে। পরের খেলায় আপনি থাকবেন।'); break; } if (inPlay) countPlay({ host: game instanceof Host, friends: game.people.filter(p => !p.bot).length > 1 }); else foot('আপনি দেখছেন।'); const w = d.at - game.now(); hush(w + 500); voice('go', d.k || 'a', w + 500); shout(inPlay ? 'রেডি?<small>কণ্ঠ যা বলবে, আঙুল সেদিকে টানুন</small>' : 'রেডি?', 0); after(() => shout('শুরু!', 800), w + 1750); break; }
     case 'call': { let t = d.at - game.now(); hush(t); after(() => { const x = ui.querySelector('.ear'); if (x) { x.classList.remove('on'); void x.offsetWidth; x.classList.add('on'); } }, t); for (const m of d.say) { voice(m, d.k, t); t += clipLength(m, d.k) * 1000 + 60; } break; }
     case 'mv': stage.hop(d.id, d.m); break;
     case 'bounce': stage.bounce(d); break;
@@ -105,14 +117,12 @@ function onGame(e, d) {
   }
 }
 function result(d) {
-  stage.settle(d.st, d.bad); const mine = d.bad.find(b => b.id === game.meId); labels(); let t = 60, said = 0; for (const v of d.vo) { voice(v, d.k || 'a', t); said = t + clipLength(v, d.k || 'a') * 1000; t += clipLength(v) * 1000 + (v === 'final' || v === 'win' ? 100 : 450); }
-  // The funny voice: the same clip at the same moment on every phone, but on a slow connection never before the voice has finished here.
-  const about = groupOf(d.vo, d.st.done), fun = d.j ? Math.max(said + 40, d.at + START[about] - game.now()) : 0; if (fun && joke(d.j, fun) && about !== 'win') after(() => { for (const b of d.bad) stage.wobble(b.id, about === 'all' ? 1.9 : 1); }, fun);
-  if (d.bad.length) { fx('oops'); if (mine) navigator.vibrate?.(mine.card === 'red' ? [90, 60, 180] : 90); for (const b of d.bad) { const n = names.querySelector(`[data-id="${b.id}"]`); if (n) { const old = n.className; n.className = 'name ' + (b.card === 'red' ? 'red' : 'bad'); after(() => { n.className = old; }, 1500); } } }
+  stage.settle(d.st, d.bad); const mine = d.bad.find(b => b.id === game.meId); labels(); const said = n => d.says?.find(x => x[0] === n), till = t => t - game.now(); for (const [v, at] of d.says || []) { hush(Math.max(1, till(at))); voice(v, d.k || 'a', Math.max(0, till(at))); }
+  if (d.bad.length) { if (!joked()) fx('oops'); if (mine) navigator.vibrate?.(mine.card === 'red' ? [90, 60, 180] : 90); for (const b of d.bad) { const n = names.querySelector(`[data-id="${b.id}"]`); if (n) { const old = n.className; n.className = 'name ' + (b.card === 'red' ? 'red' : 'bad'); after(() => { n.className = old; }, 1500); } } }
   const red = d.bad.filter(b => b.card === 'red'), why = b => d.trap && b.why === 'wrong' ? WHY.trap : WHY[b.why];
-  if (d.all) shout('সবাই ভুল!<small>কেউ আউট না, আবার</small>', d.j ? 3700 : 2200); else if (red.length) { fx('whistle'); shout(`<i class="card red"></i>${red.some(b => b.id === game.meId) ? 'আপনি আউট!' : esc(red.map(b => nameOf(b.id)).join(', ')) + ' আউট!'}<small>${why(red[0])}</small>`, 2300, 'long'); } else if (mine) shout(`<i class="card"></i>হলুদ কার্ড!<small>${why(mine)}। আরেকবার হলে আউট।</small>`, 1500); else if (d.bad.length) shout(`<small><i class="card"></i>${esc(d.bad.map(b => nameOf(b.id)).join(', '))}: ${why(d.bad[0])}</small>`, 1400); else if (d.vo.includes('fast')) shout('আরও জোরে!', 900); else if (d.trap && game.playing()) { shout('<small>ফাঁদ ছিল! দাঁড়িয়ে থাকাই ঠিক।</small>', 1000); }
-  if (red.some(b => b.id === game.meId) && !d.st.done) foot('বেঞ্চে বসে দেখুন কে জেতে।'); if (d.vo.includes('final')) after(() => shout('ফাইনাল রাউন্ড!', 1500), 2350); if (!d.bad.length && d.want.length && game.playing()) fx('good', .8);
-  if (d.st.done) after(() => { const w = d.st.done[0]; stage.cheer(w); fx('cheer'); shout(w === game.meId ? 'আপনি জিতেছেন!' : `${esc(nameOf(w))} জিতেছে!`, 0, 'long'); }, 1500);
+  if (d.all) shout('সবাই ভুল!<small>কেউ আউট না, আবার</small>', 2000); else if (red.length) { if (!joked()) fx('whistle'); shout(`<i class="card red"></i>${red.some(b => b.id === game.meId) ? 'আপনি আউট!' : esc(red.map(b => nameOf(b.id)).join(', ')) + ' আউট!'}<small>${why(red[0])}</small>`, 2300, 'long'); } else if (mine) shout(`<i class="card"></i>হলুদ কার্ড!<small>${why(mine)}। আরেকবার হলে আউট।</small>`, 1500); else if (d.bad.length) shout(`<small><i class="card"></i>${esc(d.bad.map(b => nameOf(b.id)).join(', '))}: ${why(d.bad[0])}</small>`, 1400); else if (said('fast')) shout('আরও জোরে!', 900); else if (d.trap && game.playing()) { shout('<small>ফাঁদ ছিল! দাঁড়িয়ে থাকাই ঠিক।</small>', 1000); }
+  if (red.some(b => b.id === game.meId) && !d.st.done) foot('বেঞ্চে বসে দেখুন কে জেতে।'); if (said('final')) after(() => shout('ফাইনাল রাউন্ড!', 1200), till(said('final')[1])); if (!d.bad.length && d.want.length && game.playing()) fx('good', .8);
+  if (d.st.done) after(() => { const w = d.st.done[0]; stage.cheer(w); fx('cheer'); shout(w === game.meId ? 'আপনি জিতেছেন!' : `${esc(nameOf(w))} জিতেছে!`, 0, 'long'); }, till(d.party)); if (d.last) after(() => { joke(d.last.j, till(d.last.at)); stage.speak(d.st.done?.[0], LEN[d.last.j] / 1000 + .2); }, till(d.last.at) - 40);
 }
 function over(d) {
   const host = game instanceof Host, crew = cast(d.people); names.innerHTML = ''; if (d.places[0]) stage.cheer(d.places[0]); const P = ['প্রথম', 'দ্বিতীয়', 'তৃতীয়', 'চতুর্থ', 'পঞ্চম'];
@@ -139,4 +149,4 @@ let last = performance.now(); function loop(t) { const ms = t - last, dt = Math.
 if (Q.has('debug')) window.db = { THREE, Person, ready, get game() { return game; }, stage, get screen() { return screen; }, sound, voice, fx, here };
 // After the first visit the whole game stays on the phone (tools/sw.js). A little later, so that it does not slow down the first picture.
 if (import.meta.env.PROD && 'serviceWorker' in navigator) setTimeout(() => navigator.serviceWorker.register('./sw.js').catch(() => {}), 2500);
-countOpen(); home(); if (/^\d{5}$/.test(Q.get('r') || '')) askCode('', Q.get('r'));
+stage.voice = loudness; fetchAll(); countOpen(); home(); if (/^\d{5}$/.test(Q.get('r') || '')) askCode('', Q.get('r'));
