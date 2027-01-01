@@ -43,13 +43,14 @@ addEventListener('resize', () => setTimeout(room, 60)); document.fonts?.ready.th
 function leave() { calm(); hush(); busy++; game?.close(); game = null; names.innerHTML = ''; keep(false); home(); }
 function home(note = '') {
   lineUp();
-  show('home', `<div class="logo"><h1>ডানে <i>বামে</i></h1><p>কণ্ঠ যা বলবে, সেদিকে লাফ। ভুল করলেই কার্ড!</p></div>
+  show('home', `<a class="hub" href="../game-hub/" aria-label="গেম হাব, সব গেম"><svg viewBox="0 0 48 40" aria-hidden="true"><rect x="3" y="9" width="17" height="24" rx="4" fill="#d4145a" transform="rotate(-12 11 21)"/><rect x="28" y="9" width="17" height="24" rx="4" fill="#12a5a0" transform="rotate(12 37 21)"/><rect x="12" y="4" width="24" height="32" rx="6" fill="#ffc832" stroke="#2a1030" stroke-width="2.5"/><path d="M20 13.5v13l10-6.5z" fill="#2a1030"/></svg><span>হাব</span></a><div class="logo"><h1>ডানে <i>বামে</i></h1><p>কণ্ঠ যা বলবে, সেদিকে লাফ। ভুল করলেই কার্ড!</p></div>
   <form class="panel">${note ? `<p class="err" role="alert">${note}</p>` : ''}<input id="nm" maxlength="14" autocomplete="off" placeholder="আপনার নাম" aria-label="আপনার নাম" value="${esc(me.name)}">
   <div class="looks" role="group" aria-label="চরিত্র">${LOOKS.map((l, i) => `<button type="button" data-l="${i}" aria-pressed="${i === me.look}"><img src="${pics[i]}" alt=""><span${l.n.length > 12 ? ' class="tiny"' : ''}>${l.n}</span></button>`).join('')}</div>
   <button class="big" type="button" id="solo">একা খেলুন</button><div class="two"><button type="button" id="host">রুম খুলুন</button><button type="button" id="join">কোড দিয়ে ঢুকুন</button></div><button class="line" type="button" id="sl">মজার শব্দ শুনুন</button></form><div class="here"></div>`);
   $('#nm').addEventListener('input', e => { me.name = e.target.value.trim(); store.set('name', me.name); }); ui.querySelector('form').addEventListener('submit', e => { e.preventDefault(); $('#nm').blur(); });
   crowd(); ui.querySelectorAll('.looks button').forEach(b => b.addEventListener('click', () => { me.look = +b.dataset.l; store.set('look', me.look); ui.querySelectorAll('.looks button').forEach(x => x.setAttribute('aria-pressed', x === b)); lineUp(); fx('hop'); }));
   on('#solo', () => { game = new Host(who(), onGame); game.solo = true; for (let i = 0; i < 3; i++) game.addBot(); game.start(); }); on('#host', open); on('#join', () => offline() ? home(NONET) : askCode()); on('#sl', openList); paintList();
+  ui.querySelector('.hub').addEventListener('click', e => { e.preventDefault(); location.replace(e.currentTarget.href); }); // replace: otherwise Back in the hub would lead into the game again
 }
 const who = () => ({ name: me.name, look: me.look }), link = code => (PUBLIC_URL || location.origin + location.pathname) + '?r=' + code;
 const NONET = 'বন্ধুদের সাথে খেলতে ইন্টারনেট লাগে। ইন্টারনেট ছাড়া একা খেলতে পারবেন।';
